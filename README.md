@@ -1,9 +1,13 @@
 # CU Lifting
 
-The rebuilt Cleary Baseball 2026-27 lifting app. Same program (every phase, lift, video and coach note) as `cleary-lifting`, with a new night-game design, focus-mode workouts, streaks, XP, weekly capsules, an optional player card, the season map, team pulse/feed/leaderboards and a Hall of Fame.
+Cleary Baseball's 2026-27 lifting app — the live one players use from their Home Screen.
 
-**Accounts are connected** (`sync.js`): same Cleary sign-in and database as `cleary-lifting`. Players already signed in on this phone stay signed in, their old logs come along, and the coach view reads the same summaries. Team boards and the feed show real teammates once they open this version.
+**Live:** https://keeganbeckstrom-cu.github.io/cleary-lifting/
 
-**Switch-over plan:** connect to the same Supabase backend (log format is identical to the old app), add the push-sending function, then copy these files into `cleary-lifting` so players keep the same link and Home Screen icon.
+Every phase, lift, video and coach note, in the night-game design: focus-mode workouts, streaks, XP, weekly capsules, an optional player card, the season map, team pulse/feed/leaderboards and a Hall of Fame.
 
-Files: `data.js` program · `core.js` logic · `fx.js` sound/celebrations/share images · `map.js` season map · `app.js` screens · `sw.js` offline + push.
+**Accounts** (`sync.js`): Cleary sign-in and the Cleary Supabase database. The coach view reads the same log summaries.
+
+**This repo is the live app.** Make changes here. `cleary-lifting-next` was the build-out copy for the redesign; its code now matches this repo, so it's no longer needed for day-to-day changes.
+
+Files: `data.js` program · `core.js` logic · `fx.js` sound/celebrations/share images · `map.js` season map · `app.js` screens · `coach.js` coach view · `sched.js` schedule · `sw.js` offline + push.
