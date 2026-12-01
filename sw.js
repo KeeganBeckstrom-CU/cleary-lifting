@@ -1,5 +1,5 @@
 /* CU Lifting service worker: works offline in the weight room + receives push notifications */
-const V = "cln-v27";
+const V = "cln-v28";
 const SHELL = ["./", "index.html", "style.css?v=26", "data.js?v=26", "core.js?v=26", "fx.js?v=26", "map.js?v=26", "coach.js?v=26", "art.js?v=26", "sched.js?v=26", "features.js?v=26", "app.js?v=26", "sync.js?v=26", "img/cu.png", "img/badge.png", "icons/icon-192.png", "manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())) });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())) });
