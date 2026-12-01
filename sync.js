@@ -51,18 +51,8 @@ function saveLocal() { _saveNow() }
 saveNow = function () { _saveNow(); if (SY.ready) queuePush() };
 
 /* ---------- boot: pull my data, merge with this phone, push the difference ---------- */
-async function coachTakeover(uid) { let tk = null; try { tk = await atok() } catch (e) { return false } if (!tk) return false;
-  let isC = false; try { isC = !!(await af("/rest/v1/rpc/lift_is_coach", { method: "POST", body: {} }, tk)) } catch (e) { return false }
-  if (!isC) return false;
-  try { await putDoc("roster", uid, { coach: 1 }) } catch (e) { } /* take the coach off every player list */
-  setCoach({ access_token: ACCT.access_token, refresh_token: ACCT.refresh_token, expires_at: ACCT.expires_at, user: ACCT.user });
-  setAcct(null); try { localStorage.removeItem(UK) } catch (e) { } LOG = {}; CFG.me = null; CFG.bw = []; saveLocal();
-  SY.busy = false; SY.ready = false; CT.loaded = false; view = "coach"; render(); coachLoad(); toast("Coach accounts open the Coach's view — no player profile"); return true }
 async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; render();
-  try { const uid = ACCT.user.id; let own = "";
-    /* coaches don't get player profiles: a coach account that signs in here goes straight to the Coach's view */
-    if (await coachTakeover(uid)) return;
-    try { own = localStorage.getItem(UK) || "" } catch (e) { }
+  try { const uid = ACCT.user.id; let own = ""; try { own = localStorage.getItem(UK) || "" } catch (e) { }
     if (own && own !== uid) { LOG = {}; CFG.me = null; CFG.bw = []; CFG.exc = {}; } try { localStorage.setItem(UK, uid) } catch (e) { }
     if (!own || own === uid) migrateLocal();
     if (!(await atok())) throw { msg: "Signed out" };
@@ -127,13 +117,13 @@ async function rosterLoad() { if (!ACCT) return; try { const [ro, rl] = await Pr
 const _sampleTeam = sampleTeam, _feedItems = feedItems;
 sampleTeam = function () { if (!signedIn() || !SY.rosterAt) return signedIn() ? [] : _sampleTeam();
   return memo("team", () => { const T = findToday(), wk = PH[T.p].weeks[T.w].n, me = ACCT.user.id, out = [];
-    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || (R && R.coach) || notPlayer(R) || !R.b) return; const b = R.b;
+    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R) || !R.b) return; const b = R.b;
       out.push({ id: "r" + id, name: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), pos: R.pos === "Pitcher" ? "Pitcher" : "Position", comp: +b.comp || 0, streak: +b.streak || 0, vol: +b.vol || 0,
         wkDone: b.wk === wk ? (+b.wkDone || 0) : 0, todayDone: b.today === ymd(today0()), bw: 0, top: 0, gain: +b.gain || 0, cls: R.cls || "" }) });
     return out }) };
 feedItems = function () { if (!signedIn()) return _feedItems();
   return memo("feed", () => { const out = [], me = ACCT.user.id;
-    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || (R && R.coach) || notPlayer(R)) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
+    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R)) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
     if (CFG.share.feed) prEvents().slice(-4).forEach(e => out.push({ id: "me-" + e.o + "-" + e.bi + e.ei, who: myName(), me: 1, kind: "pr", txt: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
     return out.sort((a, b) => b.at - a.at).slice(0, 30) }) };
 const _teamHTML = teamHTML;
