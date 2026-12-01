@@ -114,7 +114,7 @@ function nutritionHTML() { const t = new Date(); if (NMI == null) { NMI = NMON.f
      <div class="ncal2"><b id="ncalt">${fmt(cal)}</b><small>calories</small></div>
      <div class="nin">${[["c", "Carbs", "#5AA9FF"], ["f", "Fat", "#F3C34A"], ["p", "Protein", "#E8274F"]].map(([f, l, c]) => `<label style="--c:${c}"><span>${l}</span><input inputmode="decimal" data-nd="${td}" data-nf="${f}" value="${esc(v[f] || "")}" placeholder="0"><em>g</em></label>`).join("")}
       <label class="w" style="--c:#2FB873"><span>Weight</span><input inputmode="decimal" data-nd="${td}" data-nf="w" value="${esc(v.w || "")}" placeholder="${isWi ? "lb" : "—"}"><em>lb</em></label></div>
-     <div class="hkrow"><button class="pill sm hkb" data-hkpull>❤️ Pull from Apple Health</button><button class="linkb sm" data-hkhow>How?</button></div><p class="fine">Calories fill in for you: protein × 4 + fat × 9 + carbs × 4.${isWi ? " Weigh in when you wake up, after the bathroom, before breakfast." : ""}</p></div>` }
+     <p class="fine">Calories fill in for you: protein × 4 + fat × 9 + carbs × 4.${isWi ? " Weigh in when you wake up, after the bathroom, before breakfast." : ""}</p></div>` }
   h += `<div class="mrow2">${NMON.map((x, i) => `<button class="${i === NMI ? "on" : ""}" data-nmi="${i}">${MON[x.m]}<small>${String(x.y).slice(2)}</small></button>`).join("")}</div>`;
   h += nsumHTML(M, r);
   h += `<div class="sec-h"><h2>Daily log</h2><small>grams</small></div><div class="card nlog"><div class="nlh"><span>Day</span><span>Carbs</span><span>Fat</span><span>Protein</span><span>Weight</span><span>Cals</span></div>
@@ -192,23 +192,4 @@ function readyCard() { const H = readyHistory(14), t = LOG[rkey()], ts = rScore(
    ${H.length > 1 ? `<svg class="rdspark" viewBox="0 0 100 34" preserveAspectRatio="none" fill="none"><line x1="0" x2="100" y1="${(32 - (3 - 1) / 4 * 30).toFixed(1)}" y2="${(32 - (3 - 1) / 4 * 30).toFixed(1)}" class="mid"/><polyline points="${H.map((x, i) => `${(i / (H.length - 1) * 100).toFixed(1)},${(32 - (x.s - 1) / 4 * 30).toFixed(1)}`).join(" ")}"/></svg><p class="fine">Last ${H.length} check-ins · line = 3.0</p>` : `<p class="fine">Check in before each workout and your trend shows up here.</p>`}
    ${H.length ? `<div class="rdavg">${RQ.map(([k, l]) => { const v = avg(k); return `<div><b style="color:${rColor(v)}">${v ? v.toFixed(1) : "—"}</b><small>${l}</small></div>` }).join("")}</div><p class="fine">7-day averages · 5 is best</p>` : ""}</div>` }
 
-/* ---------- Apple Health macros (iPhone Shortcut → clipboard → app) ---------- */
-const HK_SHORTCUT = ""; /* paste the iCloud link of the shared Shortcut here once it's built */
-function hkParse(txt) { const m = /CUHEALTH\|(\d{4}-\d{2}-\d{2})\|([\d.]*)\|([\d.]*)\|([\d.]*)/.exec(txt || ""); if (!m) return null;
-  const r1 = v => v === "" ? "" : String(Math.round(+v)); return { d: m[1], c: r1(m[2]), f: r1(m[3]), p: r1(m[4]) } }
-function hkApply(x) { const [y, mo, dd] = x.d.split("-").map(Number), k = "nut-" + y + "-" + String(mo).padStart(2, "0"), r = LOG[k] = LOG[k] || {}; r.t = r.t || {}; r.d = r.d || {};
-  const day = r.d[dd] = r.d[dd] || {}; ["c", "f", "p"].forEach(f => { if (x[f] !== "") day[f] = x[f] }); saveNow();
-  const i = NMON.findIndex(q => q.y === y && q.m === mo - 1); if (i >= 0) NMI = i; view = "nutrition"; render();
-  toast(`Apple Health: ${fmt(ncal(day))} cal · P ${day.p || 0} · C ${day.c || 0} · F ${day.f || 0}`); confetti(30) }
-async function hkPull() { let txt = ""; try { txt = await navigator.clipboard.readText() } catch (e) { }
-  const x = hkParse(txt); if (x) { hkApply(x); return } hkSheet(true) }
-function hkSheet(failed) { const o = sheet("Apple Health", `${failed ? `<div class="note warn"><b>Nothing to pull yet</b>Run the "CU Macros" shortcut first, then come back and tap Pull again. Or paste below.</div>` : ""}
-   <p class="lead">Log food in MyFitnessPal (or any app that saves to Apple Health). One tap on the <b>CU Macros</b> shortcut copies today's carbs, fat and protein, then <b>Pull from Apple Health</b> drops them in here.</p>
-   <div class="hksteps"><div><i>1</i><span>Make sure MyFitnessPal shares nutrition with Apple Health (MyFitnessPal → More → Apps & Devices → Apple Health).</span></div>
-    <div><i>2</i><span>${HK_SHORTCUT ? `<a href="${HK_SHORTCUT}" target="_blank" rel="noopener">Add the CU Macros shortcut</a> and allow it to read Health.` : "Add the CU Macros shortcut your coach sends you, and allow it to read Health."}</span></div>
-    <div><i>3</i><span>Each night: run <b>CU Macros</b>, open this app, tap <b>Pull from Apple Health</b>.</span></div></div>
-   <textarea class="linkin" id="hkpaste" rows="2" placeholder="Or paste here: CUHEALTH|2026-11-23|300|70|180"></textarea><button class="pill gold wide" id="hkgo">Use pasted numbers</button>
-   <p class="fine">iPhone only — Apple doesn't let websites read Health directly. Android players type their numbers in.</p>`, "tall");
-  o.querySelector("#hkgo").onclick = () => { const x = hkParse(o.querySelector("#hkpaste").value); if (!x) { toast("That doesn't look like a CU Macros copy"); return } closeOv(o); hkApply(x) } }
-/* the shortcut can also open the app with ?hk=CUHEALTH|date|c|f|p (works in Safari and on desktop) */
-(function () { try { const u = new URLSearchParams(location.search), v = u.get("hk"); if (!v) return; const x = hkParse(v); history.replaceState(null, "", location.pathname); if (x) addEventListener("load", () => setTimeout(() => { if (CFG.me) hkApply(x) }, 400)) } catch (e) { } })();
+
