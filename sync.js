@@ -91,11 +91,16 @@ function mySum() { const T = findToday(), ws = weekState(T.p, T.w), M = CFG.me |
     (PH[S.p].prog[S.d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { const W = Wk(e, S.w); if (!W) return; const sets = [];
       rows(W).forEach((R, si) => { const v = r.s && r.s[bi + "." + ei + "." + si]; if (v && v.d) sets.push((+v.w ? v.w + "×" : "") + (v.r || R.t || "✓")) });
       if (sets.length) ex.push([LET[bi] + (ei + 1) + " " + e.name, varAt(S.p, S.w, S.d, bi, ei), sets.join(", "), (r.n && r.n[bi + "." + ei]) || "", r.x && r.x["i" + bi + "." + ei] ? 1 : 0]) }));
-    return { dt: ymd(S.dt), ph: PH[S.p].n, wk: PH[S.p].weeks[S.w].n, dl: dayLabel(S.p, S.d), sets: st.sets, lb: Math.round(st.lb), inj: r.x && r.x.inj ? 1 : 0, ex } });
+    const pc = dayPct(S.p, S.w, S.d), miss = [];
+    (PH[S.p].prog[S.d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { if (!exDone(S.p, S.w, S.d, bi, ei) && !(r.x && r.x["i" + bi + "." + ei])) miss.push(LET[bi] + (ei + 1) + " " + e.name) }));
+    return { dt: ymd(S.dt), ph: PH[S.p].n, wk: PH[S.p].weeks[S.w].n, dl: dayLabel(S.p, S.d), sets: st.sets, lb: Math.round(st.lb), inj: r.x && r.x.inj ? 1 : 0, ex, pc: pc == null ? null : Math.round(pc * 100), miss: miss.slice(0, 8) } });
+  /* daily % for this week and the 3 before it (lifting sets only; warm-ups don't count): [label, % | null rest day | -1 excused, date] */
+  const dp = AW.slice(Math.max(0, gi - 3), gi + 1).map(x => ({ wk: x.n, mon: ymd(x.mon), d: PH[x.p].days.map(D => { const pc = dayPct(x.p, x.w, D.k), dd = dayDate(x.p, x.w, D.k);
+    return [D.s || D.l, pc == null ? null : isExc(x.p, x.w, D.k) && pc < .999 ? -1 : Math.round(pc * 100), dd ? ymd(dd) : ""] }) }));
   const inj = PH[T.p].days.filter(D => { const r = peek(T.p, T.w, D.k); return r && r.x && r.x.inj }).map(D => D.l);
   const bwh = (CFG.bw || []).concat(typeof nutWeighIns === "function" ? nutWeighIns() : []).sort((a, b) => a.d < b.d ? -1 : 1).slice(-14).map(b => [b.d, +b.w]);
   const rdy = typeof readyHistory === "function" ? readyHistory(14).map(h => [h.d, Math.round(h.s * 10) / 10]) : [];
-  return { v: 3, pos: M.pos || "", ht: M.ht || "", sw: M.sw || "", gw: M.gw || "", bw: latestBW() || "", ph: PH[T.p].n, wk: PH[T.p].weeks[T.w].n, wd: ws.done, wt: ws.tot, sessions, prs: E.length, tiers: 0, trophies: 0, last, inj,
+  return { v: 4, dp, pos: M.pos || "", ht: M.ht || "", sw: M.sw || "", gw: M.gw || "", bw: latestBW() || "", ph: PH[T.p].n, wk: PH[T.p].weeks[T.w].n, wd: ws.done, wt: ws.tot, sessions, prs: E.length, tiers: 0, trophies: 0, last, inj,
     prw: E.filter(x => x.dt >= mon && x.dt < wkEnd).length, recent: E.slice(-6).reverse().map(x => ({ n: x.name, w: x.w, p: x.prev, d: nice(x.dt), iso: ymd(x.dt) })), wkh, lifts, sess, bwh, rdy } }
 
 /* ---------- roster row: name for everyone; leaderboard numbers and PRs only if the player shares them ---------- */

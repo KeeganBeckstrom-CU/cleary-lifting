@@ -66,7 +66,7 @@ const isEngine = n => /bike|row machine|rower|cardio|treadmill|carry|sled|interv
 /* ---------- logging state ---------- */
 function exGot(r, W, id) { if (r && r.x && (r.x.inj || r.x["i" + id])) return need(W); let n = 0; rows(W).forEach((_, si) => { const v = r && r.s && r.s[id + "." + si]; if (v && v.d) n++ }); return Math.min(n, need(W)) }
 function dayPct(p, w, d) { if (skipMsg(p, w, d)) return null; const Q = PH[p], r = peek(p, w, d), wu = Q.warm[d] || []; let tot = 0, got = 0;
-  if (wu.length) { tot++; if (r && r.x && r.x.inj) got += 1; else if (r && r.u) got += Math.min(1, Object.keys(r.u).length / wu.length) }
+  /* warm-ups don't count for or against a workout's completion (coach's call, Nov 30) */
   (Q.prog[d] || []).forEach((b, bi) => { let pend = null; b.ex.forEach((e, ei) => { const W = Wk(e, w); if (!W) return; const id = bi + "." + ei, t = need(W), g = exGot(r, W, id);
     if (e.or && pend) { const best = Math.max(pend.g, Math.min(g, pend.t)); got += best - pend.g; pend.g = best; return }
     tot += t; got += g; pend = { t, g } }) });
