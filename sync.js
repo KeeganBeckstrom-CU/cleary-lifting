@@ -22,6 +22,11 @@ async function atok() { if (!ACCT) return null; if (ACCT.expires_at * 1000 - Dat
     catch (e) { if (e.code === "offline") throw e; setAcct(null); SY.ready = false; render(); return null } }
   return ACCT.access_token }
 const signedIn = () => !!ACCT;
+/* Coaches can use the player side to see what players see, but they never appear as players:
+   no leaderboard row, no PR feed, no effort card, nothing published as they log. */
+const NOT_PLAYERS = ["keeganbeckstrom", "keeganb"];
+const amCoach = () => !!SY.coach || (typeof isCoach === "function" && isCoach()) || notPlayer(CFG.me || {});
+function notPlayer(R) { const k = (((R && R.fn) || "") + ((R && R.ln) || "")).toLowerCase().replace(/[^a-z]/g, ""); return !!(R && R.coach) || NOT_PLAYERS.includes(k) || NOT_PLAYERS.includes(String((R && R.u) || "").toLowerCase()) }
 const cfgJ = c => { const o = Object.assign({}, c); delete o._at; return JSON.stringify(o) };
 const myColl = () => "data/users/" + ACCT.user.id;
 async function getColl(c) { const rows = await af("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, await atok()); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
@@ -53,6 +58,7 @@ async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; rende
     if (own && own !== uid) { LOG = {}; CFG.me = null; CFG.bw = []; CFG.exc = {}; } try { localStorage.setItem(UK, uid) } catch (e) { }
     if (!own || own === uid) migrateLocal();
     if (!(await atok())) throw { msg: "Signed out" };
+    try { SY.coach = !!(await af("/rest/v1/rpc/lift_is_coach", { method: "POST", body: {} }, await atok())) } catch (e) { }
     const docs = await getColl(myColl()); const srv = {};
     Object.keys(docs).forEach(k => { if (k !== "cfg") srv[k] = docs[k] });
     const before = JSON.parse(JSON.stringify(LOG)); LOG = Object.assign({}, srv); mergeLogs(before);
@@ -71,7 +77,8 @@ async function pushNow() { if (!ACCT || !SY.ready) return; const c = myColl();
   try { for (const k of Object.keys(LOG)) { const j = JSON.stringify(LOG[k]); if (SY.sent[k] === j) continue; await putDoc(c, k, LOG[k]); SY.sent[k] = j }
     const cj = cfgJ(CFG);
     if (CFG.me && SY.sent.cfg !== cj) { CFG._at = new Date().toISOString(); saveLocal(); await putDoc(c, "cfg", { cfg: toOld(), n: CFG }); SY.sent.cfg = cj }
-    if (CFG.me) { const s = mySum(), sj = JSON.stringify(Object.assign({}, s, { at: 0 })); if (sj !== SY.lastSum) { s.at = new Date().toISOString(); await putDoc("summary", ACCT.user.id, s); SY.lastSum = sj }
+    if (CFG.me && amCoach()) { const rj = JSON.stringify({ coach: 1, fn: CFG.me.fn || "", ln: CFG.me.ln || "" }); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, JSON.parse(rj)); SY.lastRos = rj } }
+    else if (CFG.me) { const s = mySum(), sj = JSON.stringify(Object.assign({}, s, { at: 0 })); if (sj !== SY.lastSum) { s.at = new Date().toISOString(); await putDoc("summary", ACCT.user.id, s); SY.lastSum = sj }
       const r = myRoster(), rj = JSON.stringify(r); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, r); SY.lastRos = rj } } }
   catch (e) { if (e && e.code === "offline") setTimeout(pushNow, 8000) } }
 addEventListener("online", () => queuePush(true));
@@ -114,14 +121,14 @@ async function rosterLoad() { if (!ACCT) return; try { const [ro, rl] = await Pr
 const _sampleTeam = sampleTeam, _feedItems = feedItems;
 sampleTeam = function () { if (!signedIn() || !SY.rosterAt) return signedIn() ? [] : _sampleTeam();
   return memo("team", () => { const T = findToday(), wk = PH[T.p].weeks[T.w].n, me = ACCT.user.id, out = [];
-    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || !R.b) return; const b = R.b;
+    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R) || !R.b) return; const b = R.b;
       out.push({ id: "r" + id, name: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), pos: R.pos === "Pitcher" ? "Pitcher" : "Position", comp: +b.comp || 0, streak: +b.streak || 0, vol: +b.vol || 0,
         wkDone: b.wk === wk ? (+b.wkDone || 0) : 0, todayDone: b.today === ymd(today0()), bw: 0, top: 0, gain: +b.gain || 0, cls: R.cls || "" }) });
     return out }) };
 feedItems = function () { if (!signedIn()) return _feedItems();
   return memo("feed", () => { const out = [], me = ACCT.user.id;
-    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
-    if (CFG.share.feed) prEvents().slice(-4).forEach(e => out.push({ id: "me-" + e.o + "-" + e.bi + e.ei, who: myName(), me: 1, kind: "pr", txt: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
+    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R)) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
+    if (CFG.share.feed && !amCoach()) prEvents().slice(-4).forEach(e => out.push({ id: "me-" + e.o + "-" + e.bi + e.ei, who: myName(), me: 1, kind: "pr", txt: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
     return out.sort((a, b) => b.at - a.at).slice(0, 30) }) };
 const _teamHTML = teamHTML;
 teamHTML = function () { const h = _teamHTML(); return signedIn() ? h.replace(/<p class="fine sample">[^<]*<\/p>/, `<p class="fine">${SY.rosterAt ? "Teammates show up here once they open the new app. Turn yourself off in Me → Privacy." : "Loading teammates…"}</p>`) : h };
