@@ -14,7 +14,8 @@ async function sf(path, opt, tok) { let r; try { r = await fetch(SUPA_URL + path
   let j = null; try { const t = await r.text(); j = t ? JSON.parse(t) : null } catch (e) { }
   if (!r.ok) throw { status: r.status, msg: (j && (j.msg || j.error_description || j.message || j.error)) || ("Error " + r.status) }; return j }
 function setCoach(j) { COACH = j && j.access_token ? { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user.id, email: j.user.email || "" } } : null;
-  try { COACH ? localStorage.setItem(CK, JSON.stringify(COACH)) : localStorage.removeItem(CK) } catch (e) { } }
+  try { COACH ? localStorage.setItem(CK, JSON.stringify(COACH)) : localStorage.removeItem(CK) } catch (e) { }
+  if (COACH && typeof ACCT !== "undefined" && typeof shareTokens === "function" && shareTokens(COACH, ACCT)) try { localStorage.setItem("cleary-lift-auth", JSON.stringify(ACCT)) } catch (e) { } }
 async function ctok() { if (!COACH) return null; if (COACH.expires_at * 1000 - Date.now() < 60000) { try { const u = COACH.user, j = await sf("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: COACH.refresh_token } }); if (!j.user) j.user = u; setCoach(j) } catch (e) { if (!e.status) throw e; setCoach(null); return null } } return COACH.access_token }
 const friendly = m => /invalid login/i.test(m) ? "That password doesn't match. Try again." : /not confirmed/i.test(m) ? "Confirm your email first (check your inbox), then sign in." : /rate limit|security purposes/i.test(m) ? "Too many tries. Wait a minute and try again." : m;
 

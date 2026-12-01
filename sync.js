@@ -15,8 +15,9 @@ async function af(path, opt, tok) { let r;
   catch (e) { throw { code: "offline", msg: "Can't reach the server. Check your connection." } }
   let j = null; try { const t = await r.text(); j = t ? JSON.parse(t) : null } catch (e) { }
   if (!r.ok) throw { status: r.status, msg: (j && (j.msg || j.error_description || j.message || j.error)) || ("Error " + r.status) }; return j }
+function shareTokens(a, b) { if (a && b && a.user && b.user && a.user.id === b.user.id) { b.access_token = a.access_token; b.refresh_token = a.refresh_token; b.expires_at = a.expires_at; return true } return false }
 function setAcct(j) { ACCT = j && j.access_token ? { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: { id: j.user.id, email: j.user.email || "" } } : null;
-  try { ACCT ? localStorage.setItem(AK, JSON.stringify(ACCT)) : localStorage.removeItem(AK) } catch (e) { } }
+  try { ACCT ? localStorage.setItem(AK, JSON.stringify(ACCT)) : localStorage.removeItem(AK) } catch (e) { }  if (ACCT && typeof COACH !== "undefined" && shareTokens(ACCT, COACH)) try { localStorage.setItem(CK, JSON.stringify(COACH)) } catch (e) { } }
 async function atok() { if (!ACCT) return null; if (ACCT.expires_at * 1000 - Date.now() < 60000) {
     try { const u = ACCT.user, j = await af("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: ACCT.refresh_token } }); if (!j.user) j.user = u; setAcct(j) }
     catch (e) { if (e.code === "offline") throw e; setAcct(null); SY.ready = false; render(); return null } }
@@ -64,7 +65,7 @@ async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; rende
     const before = JSON.parse(JSON.stringify(LOG)); LOG = Object.assign({}, srv); mergeLogs(before);
     Object.keys(LOG).forEach(k => { if (srv[k] && JSON.stringify(srv[k]) === JSON.stringify(LOG[k])) SY.sent[k] = JSON.stringify(LOG[k]) });
     const c = docs.cfg || {};
-    if (c.n && typeof c.n === "object") { if (!CFG._at || (c.n._at || "") > CFG._at) Object.assign(CFG, c.n); SY.sent.cfg = cfgJ(c.n) }
+    if (c.n && typeof c.n === "object") { if (!CFG.me || CFG.me.preview || !CFG._at || (c.n._at || "") > CFG._at) { CFG.pview = false; Object.assign(CFG, c.n) } SY.sent.cfg = cfgJ(c.n) }
     else if (c.cfg) { const f = fromOld(c.cfg); if (f.me) CFG.me = Object.assign({}, f.me, CFG.me && CFG.me.u === f.me.u ? { num: CFG.me.num, cls: CFG.me.cls } : {}); if (!(CFG.bw || []).length) CFG.bw = f.bw }
     const p = (() => { try { return JSON.parse(localStorage.getItem(PENDK) || "null") } catch (e) { return null } })();
     if (!CFG.me && p && p.em === (ACCT.user.email || "").toLowerCase()) CFG.me = p.me;
@@ -190,5 +191,6 @@ meHTML = function () { const h = _meHTML(); if (!signedIn()) return h; const car
 (async function () { const h = new URLSearchParams(location.hash.slice(1)); const at = h.get("access_token"); if (!at) return; history.replaceState(null, "", location.pathname + location.search);
   try { const u = await af("/auth/v1/user", null, at); setAcct({ access_token: at, refresh_token: h.get("refresh_token"), expires_in: +h.get("expires_in") || 3600, user: u }); if (h.get("type") === "recovery") { SY.mode = "newpass"; render(); return } } catch (e) { }
   syncStart() })().then(() => { if (ACCT && !SY.ready && !SY.busy && SY.mode !== "newpass") syncStart() });
+if (!ACCT && typeof COACH !== "undefined" && COACH && COACH.refresh_token && !(CFG.me && !CFG.me.preview)) { setAcct(COACH); setTimeout(syncStart, 0) }
 if (!ACCT) { migrateLocal() }
 render();
