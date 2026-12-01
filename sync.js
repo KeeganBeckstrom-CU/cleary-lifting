@@ -22,9 +22,6 @@ async function atok() { if (!ACCT) return null; if (ACCT.expires_at * 1000 - Dat
     catch (e) { if (e.code === "offline") throw e; setAcct(null); SY.ready = false; render(); return null } }
   return ACCT.access_token }
 const signedIn = () => !!ACCT;
-/* coaches who also have a player login: never shown on team boards, the feed or the coach's player list */
-const NOT_PLAYERS = ["keeganbeckstrom", "keeganb"];
-const notPlayer = R => { const n = ((R && R.fn) || "") + ((R && R.ln) || ""); const k = n.toLowerCase().replace(/[^a-z]/g, ""); return NOT_PLAYERS.includes(k) || NOT_PLAYERS.includes(String((R && R.u) || "").toLowerCase()) };
 const cfgJ = c => { const o = Object.assign({}, c); delete o._at; return JSON.stringify(o) };
 const myColl = () => "data/users/" + ACCT.user.id;
 async function getColl(c) { const rows = await af("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, await atok()); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
@@ -117,13 +114,13 @@ async function rosterLoad() { if (!ACCT) return; try { const [ro, rl] = await Pr
 const _sampleTeam = sampleTeam, _feedItems = feedItems;
 sampleTeam = function () { if (!signedIn() || !SY.rosterAt) return signedIn() ? [] : _sampleTeam();
   return memo("team", () => { const T = findToday(), wk = PH[T.p].weeks[T.w].n, me = ACCT.user.id, out = [];
-    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R) || !R.b) return; const b = R.b;
+    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || !R.b) return; const b = R.b;
       out.push({ id: "r" + id, name: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), pos: R.pos === "Pitcher" ? "Pitcher" : "Position", comp: +b.comp || 0, streak: +b.streak || 0, vol: +b.vol || 0,
         wkDone: b.wk === wk ? (+b.wkDone || 0) : 0, todayDone: b.today === ymd(today0()), bw: 0, top: 0, gain: +b.gain || 0, cls: R.cls || "" }) });
     return out }) };
 feedItems = function () { if (!signedIn()) return _feedItems();
   return memo("feed", () => { const out = [], me = ACCT.user.id;
-    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R)) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
+    Object.entries(SY.roster).forEach(([id, R]) => { if (id === me) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
     if (CFG.share.feed) prEvents().slice(-4).forEach(e => out.push({ id: "me-" + e.o + "-" + e.bi + e.ei, who: myName(), me: 1, kind: "pr", txt: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
     return out.sort((a, b) => b.at - a.at).slice(0, 30) }) };
 const _teamHTML = teamHTML;
