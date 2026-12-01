@@ -410,7 +410,7 @@ document.addEventListener("click", e => { const t = e.target.closest("button,[da
   if ("pvon" in D) { CFG.pview = true; if (!CFG.me) CFG.me = { fn: "Player", ln: "Preview", num: "00", cls: "Fr", pos: "Position", u: "preview", preview: 1 }; saveNow(); $$(".ov").forEach(o => closeOv(o)); view = "today"; render(); scrollTo(0, 0); return }
   if ("pvoff" in D) { CFG.pview = false; if (CFG.me && CFG.me.preview) CFG.me = null; saveNow(); view = "coach"; render(); scrollTo(0, 0); return }
   if ("clogin" in D) { coachLoginSheet(); return } if ("cout" in D) { coachOut(); return } if ("creload" in D) { coachLoad(true); return }
-  if (D.csort) { CSORT = D.csort; render(); return } if (D.cpos) { CPOS = D.cpos; render(); return } if (D.cp) { cPlayerSheet(D.cp); return }
+  if (D.csort) { CSORT = D.csort; render(); return } if (D.cpos) { CPOS = D.cpos; render(); return } if (D.cp) { $$(".ov").forEach(o => closeOv(o)); cPlayerSheet(D.cp); return } if ("ctoday" in D) { cTodaySheet(); return }
   if ("mkplayer" in D) { const o = $("#main"); o.innerHTML = welcomeHTML(); $("#nav").hidden = true; return }
   if (t.closest("[data-seg]")) { const g = t.closest("[data-seg]"); g.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === t)); const f = g.closest("form"); if (f) f.querySelector(`[name="${g.dataset.seg}"]`).value = D.v; return }
   if (D.cap || D.opencap) { e.stopPropagation(); $$(".ov").forEach(o => closeOv(o)); openCapsule(D.cap || D.opencap); return }
