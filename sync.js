@@ -123,7 +123,7 @@ teamHTML = function () { const h = _teamHTML(); return signedIn() ? h.replace(/<
 
 /* ---------- screens: sign in / create account / reset ---------- */
 const _welcomeHTML = welcomeHTML;
-function authShell(inner) { return `<div class="welcome"><div class="wscene">${heroSVG("stadium", { h: 844, cy: 180, r: 104 })}</div><div class="wkick">Cleary Baseball · 2026-27</div><h1>Built in<br>the dark.</h1>${inner}<button class="linkb ctr" data-clogin>Coach? Sign in here →</button></div>` }
+function authShell(inner) { return `<div class="welcome"><div class="wscene">${heroSVG("stadium", { h: 844, cy: 180, r: 104 })}</div><div class="wkick">Cleary Baseball · 2026-27</div><h1>CU<br>Lifting</h1>${inner}<button class="linkb ctr" data-clogin>Coach? Sign in here →</button></div>` }
 welcomeHTML = function () {
   if (ACCT && SY.mode === "newpass") return authShell(`<form class="wform" data-aform="newpass"><label>New password<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label><p class="cerr">${esc(SY.err)}</p><button class="skew big">Save password</button></form>`);
   if (ACCT && !SY.ready) return authShell(SY.err ? `<p class="wp">${esc(SY.err)}</p><div class="btn2"><button class="skew" data-async="retry">Try again</button><button class="linkb" data-async="out">Sign out</button></div>` : `<p class="wp">Loading your lifts…</p>`);

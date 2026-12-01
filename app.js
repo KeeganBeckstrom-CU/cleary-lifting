@@ -33,7 +33,7 @@ function go(v) { view = v; render(); scrollTo(0, 0) }
 
 /* ===================== welcome / profile ===================== */
 function welcomeHTML() { return `<div class="welcome"><div class="wscene">${heroSVG("stadium", { h: 844, cy: 180, r: 104 })}</div>
-  <div class="wkick">Cleary Baseball · 2026-27</div><h1>Built in<br>the dark.</h1><p class="wp">Your lifts, your streak, your season — all in one place.</p>
+  <div class="wkick">Cleary Baseball · 2026-27</div><h1>CU<br>Lifting</h1><p class="wp">Your lifts, your streak, your season — all in one place.</p>
   <form class="wform" data-profile><div class="frow"><label>First name<input name="fn" required autocomplete="given-name"></label><label>Last name<input name="ln" required autocomplete="family-name"></label></div>
   <div class="frow"><label>Jersey #<input name="num" inputmode="numeric" maxlength="2"></label><label>Class<select name="cls"><option>Fr</option><option>So</option><option>Jr</option><option>Sr</option><option>Grad</option></select></label></div>
   <div class="seg" data-seg="pos"><button type="button" class="on" data-v="Position">Position player</button><button type="button" data-v="Pitcher">Pitcher</button></div><input type="hidden" name="pos" value="Position">
@@ -451,4 +451,18 @@ addEventListener("visibilitychange", () => { if (!document.hidden && RT) drawRes
 
 /* boot */
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
+/* auto-update: when a new version is pushed, the app reloads itself on next open (no closing it out) */
+const APP_V = ((document.querySelector('script[src*="app.js"]') || {}).src || "").replace(/.*[?&]v=(\d+).*/, "$1");
+let updChk = 0;
+async function checkUpdate(now) {
+  if (!APP_V || !navigator.onLine || Date.now() - updChk < 30000) return; updChk = Date.now();
+  try { navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { });
+    const t = await (await fetch("index.html?fresh=" + Date.now(), { cache: "no-store" })).text(), m = t.match(/app\.js\?v=(\d+)/);
+    if (!m || m[1] === APP_V) return;
+    const busy = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (now || !busy) { saveNow(); try { typeof pushNow === "function" && pushNow() } catch (e) { } setTimeout(() => location.reload(), 150) }
+  } catch (e) { } }
+addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(true) });
+addEventListener("pageshow", e => { if (e.persisted) checkUpdate(true) });
+setInterval(() => { if (!document.hidden) checkUpdate(false) }, 10 * 60 * 1000);
 render();
