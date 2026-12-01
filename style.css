@@ -713,3 +713,8 @@ button.br{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;g
 .cwk.m{color:var(--gold);background:rgba(243,195,74,.12)}
 .cwk.l{color:#FF8AA0;background:rgba(232,39,79,.12)}
 .cold{grid-column:2/4;font-size:11.5px;color:var(--dim);text-align:right}
+
+.dc.lg{background:rgba(74,144,226,.2);color:#8FC1FF;font-size:12px}
+.ltoday{display:flex;flex-wrap:wrap;gap:6px}
+.ltp{background:rgba(47,184,115,.14);border:1px solid rgba(47,184,115,.4);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--ink,#fff)}
+.ltp i{font-style:normal;color:#7FE0A8;margin-left:4px}
