@@ -44,7 +44,7 @@ async function coachLoad(force) { if (!COACH || CT.busy) return; if (CT.loaded &
 /* ---------- derive one player from their summary ---------- */
 const isoD = s => s ? pd(String(s).slice(0, 10)) : null;
 function cPlayers() { const T = findToday(), wkN = PH[T.p].weeks[T.w].n, now = today0(), out = [];
-  Object.keys(CT.roster).forEach(id => { if (CT.roles[id] === "coach" || (CT.roster[id] || {}).coach || (COACH && id === COACH.user.id) || (typeof notPlayer === "function" && notPlayer(CT.roster[id]))) return; const R = CT.roster[id] || {}, s = CT.sums[id] || {};
+  Object.keys(CT.roster).forEach(id => { if (CT.roles[id] === "coach") return; const R = CT.roster[id] || {}, s = CT.sums[id] || {};
     const name = ((R.fn || "") + " " + (R.ln || "")).trim() || ("@" + (R.u || id.slice(0, 6))); const cur = s.wk === wkN;
     const wd = cur ? (s.wd || 0) : 0, wt = cur ? (s.wt || PH[T.p].days.length) : PH[T.p].days.length; const last = isoD(s.last), ds = last ? Math.round((now - last) / 864e5) : null;
     const bwv = parseFloat(Array.isArray(s.bwh) && s.bwh.length ? (s.bwh[s.bwh.length - 1][1] || s.bwh[s.bwh.length - 1].w || s.bw) : s.bw) || 0;
