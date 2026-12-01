@@ -1,6 +1,6 @@
 /* CU Lifting service worker: works offline in the weight room + receives push notifications */
-const V = "cln-v25";
-const SHELL = ["./", "index.html", "style.css?v=25", "data.js?v=25", "core.js?v=25", "fx.js?v=25", "map.js?v=25", "coach.js?v=25", "art.js?v=25", "sched.js?v=25", "features.js?v=25", "app.js?v=25", "sync.js?v=25", "img/cu.png", "img/badge.png", "icons/icon-192.png", "manifest.webmanifest"];
+const V = "cln-v26";
+const SHELL = ["./", "index.html", "style.css?v=26", "data.js?v=26", "core.js?v=26", "fx.js?v=26", "map.js?v=26", "coach.js?v=26", "art.js?v=26", "sched.js?v=26", "features.js?v=26", "app.js?v=26", "sync.js?v=26", "img/cu.png", "img/badge.png", "icons/icon-192.png", "manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())) });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())) });
 self.addEventListener("fetch", e => { const u = new URL(e.request.url); if (e.request.method !== "GET") return;
