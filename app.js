@@ -451,7 +451,7 @@ document.addEventListener("change", async e => { const t = e.target; if (t.datas
 addEventListener("visibilitychange", () => { if (!document.hidden && RT) drawRest() });
 
 /* boot */
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register(((window.TEAM && TEAM.root) || "") + "sw.js").catch(() => { });
 /* auto-update: when a new version is pushed, the app reloads itself on next open (no closing it out) */
 const APP_V = ((document.querySelector('script[src*="app.js"]') || {}).src || "").replace(/.*[?&]v=(\d+).*/, "$1");
 let updChk = 0;
