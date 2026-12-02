@@ -30,6 +30,11 @@ const amCoach = () => !!SY.coach || (typeof isCoach === "function" && isCoach())
 function notPlayer(R) { const k = (((R && R.fn) || "") + ((R && R.ln) || "")).toLowerCase().replace(/[^a-z]/g, ""); return !!(R && R.coach) || NOT_PLAYERS.includes(k) || NOT_PLAYERS.includes(String((R && R.u) || "").toLowerCase()) }
 const cfgJ = c => { const o = Object.assign({}, c); delete o._at; return JSON.stringify(o) };
 const myColl = () => "data/users/" + ACCT.user.id;
+/* teams share accounts and the server, but not data: WLN docs are saved as "wln:<key>" and team rows carry team:"wln" */
+const TID = (window.TEAM && TEAM.id) || "cu", DPFX = TID === "cu" ? "" : TID + ":";
+const myTeam = R => ((R && R.team) || "cu") === TID;
+const teamOnly = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => myTeam(v)));
+function myDocs(docs) { const o = {}; Object.keys(docs || {}).forEach(k => { if (DPFX) { if (k.startsWith(DPFX)) o[k.slice(DPFX.length)] = docs[k] } else if (!/^[a-z]+:/.test(k)) o[k] = docs[k] }); return o }
 async function getColl(c) { const rows = await af("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, await atok()); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
 async function putDoc(c, id, data) { await af("/rest/v1/lift_docs?on_conflict=coll,id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: { coll: c, id, data } }, await atok()) }
 
@@ -60,7 +65,7 @@ async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; rende
     if (!own || own === uid) migrateLocal();
     if (!(await atok())) throw { msg: "Signed out" };
     try { SY.coach = !!(await af("/rest/v1/rpc/lift_is_coach", { method: "POST", body: {} }, await atok())) } catch (e) { }
-    const docs = await getColl(myColl()); const srv = {};
+    const docs = myDocs(await getColl(myColl())); const srv = {};
     Object.keys(docs).forEach(k => { if (k !== "cfg") srv[k] = docs[k] });
     const before = JSON.parse(JSON.stringify(LOG)); LOG = Object.assign({}, srv); mergeLogs(before);
     Object.keys(LOG).forEach(k => { if (srv[k] && JSON.stringify(srv[k]) === JSON.stringify(LOG[k])) SY.sent[k] = JSON.stringify(LOG[k]) });
@@ -75,10 +80,10 @@ async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; rende
 
 function queuePush(now) { clearTimeout(SY.t); SY.t = setTimeout(pushNow, now ? 50 : 1500) }
 async function pushNow() { if (!ACCT || !SY.ready) return; const c = myColl();
-  try { for (const k of Object.keys(LOG)) { const j = JSON.stringify(LOG[k]); if (SY.sent[k] === j) continue; await putDoc(c, k, LOG[k]); SY.sent[k] = j }
+  try { for (const k of Object.keys(LOG)) { const j = JSON.stringify(LOG[k]); if (SY.sent[k] === j) continue; await putDoc(c, DPFX + k, LOG[k]); SY.sent[k] = j }
     const cj = cfgJ(CFG);
-    if (CFG.me && SY.sent.cfg !== cj) { CFG._at = new Date().toISOString(); saveLocal(); await putDoc(c, "cfg", { cfg: toOld(), n: CFG }); SY.sent.cfg = cj }
-    if (CFG.me && amCoach()) { const rj = JSON.stringify({ coach: 1, fn: CFG.me.fn || "", ln: CFG.me.ln || "" }); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, JSON.parse(rj)); SY.lastRos = rj } }
+    if (CFG.me && SY.sent.cfg !== cj) { CFG._at = new Date().toISOString(); saveLocal(); await putDoc(c, DPFX + "cfg", DPFX ? { n: CFG } : { cfg: toOld(), n: CFG }); SY.sent.cfg = cj }
+    if (CFG.me && amCoach()) { const rj = JSON.stringify({ coach: 1, fn: CFG.me.fn || "", ln: CFG.me.ln || "", team: TID }); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, JSON.parse(rj)); SY.lastRos = rj } }
     else if (CFG.me) { const s = mySum(), sj = JSON.stringify(Object.assign({}, s, { at: 0 })); if (sj !== SY.lastSum) { s.at = new Date().toISOString(); await putDoc("summary", ACCT.user.id, s); SY.lastSum = sj }
       const r = myRoster(), rj = JSON.stringify(r); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, r); SY.lastRos = rj } } }
   catch (e) { if (e && e.code === "offline") setTimeout(pushNow, 8000) } }
@@ -114,15 +119,15 @@ function mySum() { const T = findToday(), ws = weekState(T.p, T.w), M = CFG.me |
   const inj = PH[T.p].days.filter(D => { const r = peek(T.p, T.w, D.k); return r && r.x && r.x.inj }).map(D => D.l);
   const bwh = (CFG.bw || []).concat(typeof nutWeighIns === "function" ? nutWeighIns() : []).sort((a, b) => a.d < b.d ? -1 : 1).slice(-14).map(b => [b.d, +b.w]);
   const rdy = typeof readyHistory === "function" ? readyHistory(14).map(h => [h.d, Math.round(h.s * 10) / 10]) : [];
-  return { v: 4, dp, pos: M.pos || "", ht: M.ht || "", sw: M.sw || "", gw: M.gw || "", bw: latestBW() || "", ph: PH[T.p].n, wk: PH[T.p].weeks[T.w].n, wd: ws.done, wt: ws.tot, sessions, prs: E.length, tiers: 0, trophies: 0, last, inj,
+  return { v: 4, team: TID, dp, pos: M.pos || "", ht: M.ht || "", sw: M.sw || "", gw: M.gw || "", bw: latestBW() || "", ph: PH[T.p].n, wk: PH[T.p].weeks[T.w].n, wd: ws.done, wt: ws.tot, sessions, prs: E.length, tiers: 0, trophies: 0, last, inj,
     prw: E.filter(x => x.dt >= mon && x.dt < wkEnd).length, recent: E.slice(-6).reverse().map(x => ({ n: x.name, w: x.w, p: x.prev, d: nice(x.dt), iso: ymd(x.dt) })), wkh, lifts, sess, bwh, rdy } }
 
 /* ---------- roster row: name for everyone; leaderboard numbers and PRs only if the player shares them ---------- */
-function myRoster() { const M = CFG.me || {}, r = myRow(); const out = { fn: M.fn || "", ln: M.ln || "", pos: M.pos === "Pitcher" ? "Pitcher" : "Position", u: M.u || "", cls: M.cls || "", num: M.num || "", joined: M.at || ymd(today0()) };
+function myRoster() { const M = CFG.me || {}, r = myRow(); const out = { team: TID, fn: M.fn || "", ln: M.ln || "", pos: M.pos === "Pitcher" ? "Pitcher" : "Position", u: M.u || "", cls: M.cls || "", num: M.num || "", joined: M.at || ymd(today0()) };
   if (CFG.share.boards) out.b = { comp: Math.round(r.comp * 1000) / 1000, streak: r.streak, vol: Math.round(r.vol), wkDone: r.wkDone, wk: PH[findToday().p].weeks[findToday().w].n, today: r.todayDone ? ymd(today0()) : "", gain: r.gain || 0 };
   if (CFG.share.feed) out.f = prEvents().slice(-4).map(e => ({ t: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
   return out }
-async function rosterLoad() { if (!ACCT) return; try { const [ro, rl] = await Promise.all([getColl("roster"), getColl("roles")]); SY.roster = ro; SY.roles = Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])); SY.rosterAt = Date.now(); MEMO = {}; if (view === "team") render() } catch (e) { } }
+async function rosterLoad() { if (!ACCT) return; try { const [ro, rl] = await Promise.all([getColl("roster"), getColl("roles")]); SY.roster = teamOnly(ro); SY.roles = Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])); SY.rosterAt = Date.now(); MEMO = {}; if (view === "team") render() } catch (e) { } }
 
 /* real teammates instead of the sample team, once signed in */
 const _sampleTeam = sampleTeam, _feedItems = feedItems;

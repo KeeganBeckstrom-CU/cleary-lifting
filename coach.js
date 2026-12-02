@@ -32,14 +32,15 @@ function coachLoginSheet() { const o = sheet("Coach sign in", `<p class="lead">U
       setCoach(j); CT.loaded = false; closeOv(o); toast("Signed in as coach"); view = "coach"; render(); coachLoad() }
     catch (x) { err(friendly(x.msg || "Something went wrong")) } };
   o.querySelector("#cforgot").onclick = async () => { const id = f.querySelector("[name=id]").value.trim(); if (!/^\S+@\S+\.\S+$/.test(id)) return err("Type the email you signed up with above, then tap Forgot password.");
-    try { await sf("/auth/v1/recover?redirect_to=" + encodeURIComponent("https://keeganbeckstrom-cu.github.io/cleary-lifting/"), { method: "POST", body: { email: id.toLowerCase() } }); o.querySelector("#cerr").textContent = "If that email has an account, a reset link is on its way." } catch (x) { err(friendly(x.msg)) } } }
+    try { await sf("/auth/v1/recover?redirect_to=" + encodeURIComponent((window.TEAM && TEAM.url) || "https://keeganbeckstrom-cu.github.io/cleary-lifting/"), { method: "POST", body: { email: id.toLowerCase() } }); o.querySelector("#cerr").textContent = "If that email has an account, a reset link is on its way." } catch (x) { err(friendly(x.msg)) } } }
 async function coachOut() { CFG.pview = false; if (CFG.me && CFG.me.preview) CFG.me = null; saveNow(); try { await sf("/auth/v1/logout", { method: "POST" }, COACH && COACH.access_token) } catch (e) { } setCoach(null); CT = { loaded: false, roster: {}, roles: {}, sums: {} }; view = CFG.me ? "today" : "today"; render() }
 
 async function coll(c, tok) { const rows = await sf("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, tok); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
 async function coachLoad(force) { if (!COACH || CT.busy) return; if (CT.loaded && !force && Date.now() - CT.at < 120000) return; CT.busy = true; CT.err = ""; if (view === "coach" || view === "team") render();
   try { const t = await ctok(); if (!t) { CT.busy = false; toast("Coach sign-in expired — sign in again"); render(); return }
     const [ro, rl, su] = await Promise.all([coll("roster", t), coll("roles", t), coll("summary", t)]);
-    Object.assign(CT, { roster: ro, roles: Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])), sums: su, loaded: true, at: Date.now() }) }
+    const tm = R => ((R && R.team) || "cu") === ((window.TEAM && TEAM.id) || "cu");
+    Object.assign(CT, { roster: Object.fromEntries(Object.entries(ro).filter(([, v]) => tm(v))), roles: Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])), sums: Object.fromEntries(Object.entries(su).filter(([, v]) => tm(v))), loaded: true, at: Date.now() }) }
   catch (e) { CT.err = e.msg || "Couldn't load the team" } CT.busy = false; if (view === "coach" || view === "team") render() }
 
 /* ---------- derive one player from their summary ---------- */
