@@ -36,11 +36,11 @@ function coachLoginSheet() { const o = sheet("Coach sign in", `<p class="lead">U
 async function coachOut() { CFG.pview = false; if (CFG.me && CFG.me.preview) CFG.me = null; saveNow(); try { await sf("/auth/v1/logout", { method: "POST" }, COACH && COACH.access_token) } catch (e) { } setCoach(null); CT = { loaded: false, roster: {}, roles: {}, sums: {} }; view = CFG.me ? "today" : "today"; render() }
 
 async function coll(c, tok) { const rows = await sf("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, tok); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
-async function coachLoad(force) { if (!COACH || CT.busy) return; if (CT.loaded && !force && Date.now() - CT.at < 120000) return; CT.busy = true; CT.err = ""; if (view === "coach") render();
+async function coachLoad(force) { if (!COACH || CT.busy) return; if (CT.loaded && !force && Date.now() - CT.at < 120000) return; CT.busy = true; CT.err = ""; if (view === "coach" || view === "team") render();
   try { const t = await ctok(); if (!t) { CT.busy = false; toast("Coach sign-in expired — sign in again"); render(); return }
     const [ro, rl, su] = await Promise.all([coll("roster", t), coll("roles", t), coll("summary", t)]);
     Object.assign(CT, { roster: ro, roles: Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])), sums: su, loaded: true, at: Date.now() }) }
-  catch (e) { CT.err = e.msg || "Couldn't load the team" } CT.busy = false; if (view === "coach") render() }
+  catch (e) { CT.err = e.msg || "Couldn't load the team" } CT.busy = false; if (view === "coach" || view === "team") render() }
 
 /* ---------- derive one player from their summary ---------- */
 const isoD = s => s ? pd(String(s).slice(0, 10)) : null;

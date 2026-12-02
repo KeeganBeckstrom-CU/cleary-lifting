@@ -94,14 +94,20 @@ function mySum() { const T = findToday(), ws = weekState(T.p, T.w), M = CFG.me |
   const lifts = []; Object.keys(EXIDX).forEach(k => { const pts = []; EXIDX[k].forEach(x => PH[x.p].weeks.forEach((W, w) => { const tp = topSet(x.p, w, x.d, x.bi, x.ei); if (tp) pts.push([ord(x.p, w, x.di), W.n, tp, varAt(x.p, w, x.d, x.bi, x.ei), ymd(sessDate(x.p, w, x.d))]) }));
     if (!pts.length) return; pts.sort((a, b) => a[0] - b[0]); lifts.push({ k, n: EXIDX[k][0].e.name, m: MAIN.includes(k) ? 1 : 0, h: pts.slice(-14).map(q => [q[1], q[2], q[3], q[4]]) }) });
   lifts.sort((a, b) => b.m - a.m || b.h.length - a.h.length); lifts.splice(40);
-  const done = SESS.filter(S => sessionStats(S.p, S.w, S.d).sets).map(S => Object.assign({ dt: sessDate(S.p, S.w, S.d) }, S)).sort((a, b) => b.dt - a.dt).slice(0, 8);
-  const sess = done.map(S => { const r = peek(S.p, S.w, S.d) || {}, st = sessionStats(S.p, S.w, S.d), ex = [];
-    (PH[S.p].prog[S.d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { const W = Wk(e, S.w); if (!W) return; const sets = [];
-      rows(W).forEach((R, si) => { const v = r.s && r.s[bi + "." + ei + "." + si]; if (v && v.d) sets.push((+v.w ? v.w + "×" : "") + (v.r || R.t || "✓")) });
-      if (sets.length) ex.push([LET[bi] + (ei + 1) + " " + e.name, varAt(S.p, S.w, S.d, bi, ei), sets.join(", "), (r.n && r.n[bi + "." + ei]) || "", r.x && r.x["i" + bi + "." + ei] ? 1 : 0]) }));
+  /* every workout in the coach's 4-week window (Total Activity), and at least the latest 8 */
+  const since = AW[Math.max(0, gi - 3)].mon;
+  const done = SESS.filter(S => sessionStats(S.p, S.w, S.d).sets).map(S => Object.assign({ dt: sessDate(S.p, S.w, S.d) }, S)).sort((a, b) => b.dt - a.dt).filter((S, i) => i < 8 || S.dt >= since).slice(0, 16);
+  const sess = done.map(S => { const r = peek(S.p, S.w, S.d) || {}, st = sessionStats(S.p, S.w, S.d), ex = [], hu = [];
+    (PH[S.p].prog[S.d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { const W = Wk(e, S.w); if (!W) return; const sets = []; let n = 0;
+      rows(W).forEach((R, si) => { const v = r.s && r.s[bi + "." + ei + "." + si]; if (v && v.d) { n++; sets.push((+v.w ? v.w + "×" : "") + (v.r || R.t || "✓")) } });
+      const hurt = r.x && r.x["i" + bi + "." + ei] ? 1 : 0; if (hurt) hu.push(LET[bi] + (ei + 1) + " " + e.name);
+      if (sets.length) ex.push([LET[bi] + (ei + 1) + " " + e.name, varAt(S.p, S.w, S.d, bi, ei), sets.join(", "), (r.n && r.n[bi + "." + ei]) || "", hurt, Math.min(n, need(W)), need(W)]) }));
     const pc = dayPct(S.p, S.w, S.d), miss = [];
     (PH[S.p].prog[S.d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { if (!exDone(S.p, S.w, S.d, bi, ei) && !(r.x && r.x["i" + bi + "." + ei])) miss.push(LET[bi] + (ei + 1) + " " + e.name) }));
-    return { dt: ymd(S.dt), ph: PH[S.p].n, wk: PH[S.p].weeks[S.w].n, dl: dayLabel(S.p, S.d), sets: st.sets, lb: Math.round(st.lb), inj: r.x && r.x.inj ? 1 : 0, ex, pc: pc == null ? null : Math.round(pc * 100), miss: miss.slice(0, 8) } });
+    const at = Object.values(r.s || {}).filter(v => v && v.d && +v.at).map(v => +v.at).sort((a, b) => a - b);
+    const rn = {}; Object.keys(r.n || {}).forEach(k => { if (/^r\d/.test(k) && r.n[k]) rn[k.slice(1)] = r.n[k] }); /* AMRAP rounds, by block */
+    return { k: K(S.p, S.w, S.d), dt: ymd(S.dt), ph: PH[S.p].n, wk: PH[S.p].weeks[S.w].n, dl: dayLabel(S.p, S.d), sets: st.sets, lb: Math.round(st.lb), inj: r.x && r.x.inj ? 1 : 0, ex, hu, rn,
+      wu: [Object.keys(r.u || {}).length, (PH[S.p].warm[S.d] || []).length], t0: at[0] || 0, t1: at[at.length - 1] || 0, pc: pc == null ? null : Math.round(pc * 100), miss: miss.slice(0, 8) } });
   /* daily % for this week and the 3 before it (lifting sets only; warm-ups don't count): [label, % | null rest day | -1 excused, date] */
   const dp = AW.slice(Math.max(0, gi - 3), gi + 1).map(x => ({ wk: x.n, mon: ymd(x.mon), d: PH[x.p].days.map(D => { const pc = dayPct(x.p, x.w, D.k), dd = dayDate(x.p, x.w, D.k);
     return [D.s || D.l, pc == null ? null : isExc(x.p, x.w, D.k) && pc < .999 ? -1 : Math.round(pc * 100), dd ? ymd(dd) : ""] }) }));

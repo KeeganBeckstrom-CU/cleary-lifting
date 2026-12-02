@@ -155,7 +155,7 @@ function check(k, btn) { const { p, w, d } = WO, r = rec(p, w, d), v = r.s[k] = 
   const wasEx = exDone(p, w, d, bi, ei), wasLi = xpInfo().li, isWarm = (rows(W)[+k.split(".")[2]] || {}).warm;
   if (v.d) { delete v.d; save(); MEMO = {}; woRender(true); return }
   const inp = $(`[data-w="${k}"]`); if (W.wt && inp && !inp.value && inp.placeholder && /^\d/.test(inp.placeholder)) v.w = inp.placeholder;
-  v.d = 1; v.t = ymd(new Date()); saveNow(); MEMO = {}; sfx("clack"); buzz(15); floatAt(btn, "+5 XP");
+  v.d = 1; v.t = ymd(new Date()); v.at = Date.now(); saveNow(); MEMO = {}; sfx("clack"); buzz(15); floatAt(btn, "+5 XP");
   /* PR? */
   if (W.wt && +v.w > 0 && !isWarm) { const o = ord(p, w, PH[p].days.findIndex(D => D.k === d)), prev = bestBefore(e.name, (r.v && r.v[bi + "." + ei]) || "", o); const ck = "pr|" + K(p, w, d) + "|" + bi + "." + ei + "|" + v.w;
     if (prev > 0 && +v.w > prev && !CFG.celebrated[ck]) { CFG.celebrated[ck] = 1; saveNow(); setTimeout(() => showPR(e.name, +v.w, prev), 250) } }
@@ -220,14 +220,15 @@ function openCapsule(key, demo) { if (CFG.caps[key] && !demo) return; const rw =
 
 /* ===================== TEAM ===================== */
 function teamHTML() { const rows = teamRows(), goal = 25000000, vol = rows.reduce((a, r) => a + r.vol, 0);
-  const B = { streak: ["Streak", r => r.streak, v => "🔥 " + v], comp: ["Completion", r => r.comp, v => Math.round(v * 100) + "%"], gain: ["Most improved", r => r.gain, v => "+" + v + "%"] }[BOARD];
-  const list = rows.filter(r => !r.me || CFG.share.boards).sort((a, b) => B[1](b) - B[1](a)); const myI = list.findIndex(r => r.me);
+  const act = typeof actOn === "function" && actOn(); if (BOARD === "act" && !act) BOARD = "streak";
+  const B = BOARD === "act" ? null : { streak: ["Streak", r => r.streak, v => "🔥 " + v], comp: ["Completion", r => r.comp, v => Math.round(v * 100) + "%"], gain: ["Most improved", r => r.gain, v => "+" + v + "%"] }[BOARD];
+  const list = B ? rows.filter(r => !r.me || CFG.share.boards).sort((a, b) => B[1](b) - B[1](a)) : []; const myI = list.findIndex(r => r.me);
   return topbar("Team", "Cleary Baseball · " + rows.length + " players") + `<div class="body">${pulseCard()}
    <div class="card goal"><div class="gh"><b>Team goal</b><small>25 million pounds as a team before the season ends</small></div><div class="gm"><div class="gfill" style="width:${clamp(vol / goal * 100, 0, 100).toFixed(1)}%"></div>${[.25, .5, .75].map(x => `<i style="left:${x * 100}%" class="${vol / goal >= x ? "hit" : ""}"></i>`).join("")}</div><div class="gn"><b>${fmt(vol)}</b> lb<span>${Math.round(vol / goal * 100)}%</span></div></div>
-   <div class="sec-h"><h2>Leaderboards</h2></div><div class="seg">${[["streak", "Streak"], ["comp", "Completion"], ["gain", "Most improved"]].map(([k, l]) => `<button class="${BOARD === k ? "on" : ""}" data-board="${k}">${l}</button>`).join("")}</div>
-   <div class="board">${list.slice(0, 10).map((r, i) => `<button class="br ${r.me ? "me" : ""}" data-tcard="${r.id}"><span class="bi">${i + 1}</span><b>${esc(r.name)}</b><small>${r.pos === "Pitcher" ? "P" : "POS"} · ${esc(r.cls)}</small><em>${B[2](B[1](r))}</em><i class="cv">›</i></button>`).join("")}
+   <div class="sec-h"><h2>Leaderboards</h2></div><div class="seg">${[["streak", "Streak"], ["comp", "Completion"], ["gain", "Most improved"]].concat(act ? [["act", "Total Activity"]] : []).map(([k, l]) => `<button class="${BOARD === k ? "on" : ""}" data-board="${k}">${l}</button>`).join("")}</div>
+   ${BOARD === "act" ? teamActHTML() : `<div class="board">${list.slice(0, 10).map((r, i) => `<button class="br ${r.me ? "me" : ""}" data-tcard="${r.id}"><span class="bi">${i + 1}</span><b>${esc(r.name)}</b><small>${r.pos === "Pitcher" ? "P" : "POS"} · ${esc(r.cls)}</small><em>${B[2](B[1](r))}</em><i class="cv">›</i></button>`).join("")}
    ${myI >= 10 ? `<div class="br me"><span class="bi">${myI + 1}</span><b>${esc(myName())}</b><small>you</small><em>${B[2](B[1](list[myI]))}</em></div>` : ""}${!CFG.share.boards ? `<p class="fine">You're hidden from leaderboards (Me → Privacy).</p>` : ""}</div>
-   <p class="fine">Most improved compares you to your own starting numbers, so everyone can win it. Tap anyone to see their effort card.</p>
+   <p class="fine">Most improved compares you to your own starting numbers, so everyone can win it. Tap anyone to see their effort card.</p>`}
    <div class="sec-h"><h2>Feed</h2></div>${feedHTML(30)}<p class="fine sample">Sample team for now. Real teammates show up here once accounts are connected.</p></div>` }
 function topbar(t, s) { return `<header class="tbar"><div class="tbs">${sceneSVG(zoneOf(findToday().p).kind)}</div><div class="tbi">${miniCrest(54)}<div><b>${esc(t)}</b><small>${esc(s || "")}</small></div></div></header>` }
 
