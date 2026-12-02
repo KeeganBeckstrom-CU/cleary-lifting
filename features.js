@@ -2,6 +2,8 @@
 "use strict";
 CFG.card = true; /* the effort card is on for everyone */
 const PCOL = ["#E0712B", "#F3A33A", "#3A78C2", "#6C7BF0", "#E8274F", "#B30838", "#2FB873", "#1FA0A0", "#9B7BFF", "#F3C34A"];
+/* a phase can carry its own color (WLN's repeated Power 2 matches Power 2) */
+const pcol = p => (PH[p] && PH[p].col) || PCOL[p % PCOL.length];
 const SFILTERS = [["all", "Everything"], ["games", "Games"], ["lift", "Lifting"], ["team", "Team"]];
 let SFILT = "all";
 
@@ -19,17 +21,22 @@ const daysTo = d => Math.round((pd(d) - today0()) / 864e5);
 const inDays = n => n <= 0 ? "Today" : n === 1 ? "Tomorrow" : "in " + n + " days";
 function seasonHTML() { const T = findToday(), t = today0(), items = seasonItems();
   const ng = nextOf(e => e.k === "game" || e.k === "trip"), np = nextOf(e => e.k === "milestone" && e.big && !e.tourney) || nextOf(e => e.k === "milestone"), nph = PH.findIndex((Q, p) => p > T.p);
-  const start = pd("2026-08-24"), end = pd("2027-05-08"), span = end - start, pos = d => clamp((d - start) / span * 100, 0, 100);
+  /* the strip covers the whole season: first month of anything on it through the last (games, events, lifting) */
+  const lastLift = addD(pd(PH[PH.length - 1].weeks[PH[PH.length - 1].weeks.length - 1].mon), 7), firstLift = pd(PH[0].weeks[0].mon);
+  const sd = (window.SCHED || []).map(e => [pd(e.d), pd(e.end || e.d)]), lo = new Date(Math.min(firstLift, ...sd.map(x => x[0]))), hi = new Date(Math.max(lastLift, ...sd.map(x => x[1])));
+  const start = new Date(lo.getFullYear(), lo.getMonth(), 1), end = new Date(hi.getFullYear(), hi.getMonth() + 1, 1), span = end - start, pos = d => clamp((d - start) / span * 100, 0, 100);
+  const months = []; for (let m = new Date(start); m < end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) months.push([MON[m.getMonth()], (new Date(m.getFullYear(), m.getMonth() + 1, 1) - m) / 864e5]);
+  const totW = allWeeks().length;
   let h = topbar("Season", "Lifting + games, all in one place") + `<div class="body">`;
   /* coming up */
-  h += `<div class="upnext">${ng ? `<div class="un game">${oppBadge(ng.opp, 46)}<div><small>Next game · ${inDays(daysTo(ng.d))}</small><b>${ng.ha === "away" ? "@ " : "vs "}${esc(ng.opp)}</b><span>${nice(pd(ng.d))}${ng.end ? "–" + pd(ng.end).getDate() : ""}${ng.time ? " · " + esc(ng.time) : ""}</span></div></div>` : ""}
+  h += `<div class="upnext">${ng ? `<div class="un game">${oppBadge(ng.opp, 46)}<div><small>Next game · ${inDays(daysTo(ng.d))}</small><b>${ng.ha === "tbd" ? "" : ng.ha === "away" ? "@ " : "vs "}${esc(ng.opp)}</b><span>${nice(pd(ng.d))}${ng.end ? "–" + pd(ng.end).getDate() : ""}${ng.time ? " · " + esc(ng.time) : ""}</span></div></div>` : ""}
    ${np ? `<div class="un ms"><i>⚾</i><div><small>${inDays(daysTo(np.d))}</small><b>${esc(np.t)}</b><span>${nice(pd(np.d))} · ${esc(np.s || "")}</span></div></div>` : ""}
-   <div class="un ph" style="--c:${PCOL[T.p]}"><i>${PH[T.p].n}</i><div><small>Lifting now</small><b>${esc(PH[T.p].name)}</b><span>Week ${PH[T.p].weeks[T.w].n} of 35${nph > 0 ? " · next: " + esc(PH[nph].short) + " " + nice(pd(PH[nph].weeks[0].mon)) : ""}</span></div></div></div>`;
+   <div class="un ph" style="--c:${pcol(T.p)}"><i>${PH[T.p].n}</i><div><small>Lifting now</small><b>${esc(PH[T.p].name)}</b><span>Week ${PH[T.p].weeks[T.w].n} of ${totW}${nph > 0 ? " · next: " + esc(PH[nph].short) + " " + nice(pd(PH[nph].weeks[0].mon)) : ""}</span></div></div></div>`;
   /* season strip */
-  h += `<div class="card strip2"><div class="sbar">${PH.map((Q, p) => { const a = pos(pd(Q.weeks[0].mon)), b = p < PH.length - 1 ? pos(pd(PH[p + 1].weeks[0].mon)) : pos(addD(pd(Q.weeks[Q.weeks.length - 1].mon), 7)); return `<i style="left:${a}%;width:${b - a}%;--c:${PCOL[p]}" title="${esc(Q.short)}"></i>` }).join("")}
+  h += `<div class="card strip2"><div class="sbar">${PH.map((Q, p) => { const a = pos(pd(Q.weeks[0].mon)), b = p < PH.length - 1 ? pos(pd(PH[p + 1].weeks[0].mon)) : pos(addD(pd(Q.weeks[Q.weeks.length - 1].mon), 7)); return `<i style="left:${a}%;width:${b - a}%;--c:${pcol(p)}" title="${esc(Q.short)}"></i>` }).join("")}
     ${(window.SCHED || []).filter(e => e.k === "game" || e.k === "trip").map(e => `<em style="left:${pos(pd(e.d))}%" class="${pd(e.d) < t ? "past" : ""}"></em>`).join("")}
     <u style="left:${pos(t)}%"><span>Today</span></u></div>
-   <div class="smon">${["Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May"].map(m => `<span>${m}</span>`).join("")}</div>
+   <div class="smon">${months.map(([m, d]) => `<span style="flex:${d}">${m}</span>`).join("")}</div>
    <div class="skey"><span><i class="k1"></i>Lifting phases</span><span><i class="k2"></i>Games</span><span><i class="k3"></i>Today</span></div></div>`;
   h += `<div class="sfrow"><div class="seg sfilt">${SFILTERS.map(([k, l]) => `<button class="${SFILT === k ? "on" : ""}" data-sfilt="${k}">${l}</button>`).join("")}</div></div>`;
   /* timeline */
@@ -39,15 +46,15 @@ function seasonHTML() { const T = findToday(), t = today0(), items = seasonItems
     if (!todayDone && it.dt > t) { todayDone = true; h += `<div class="tl-today" id="tltoday"><span>Today · ${DOW[t.getDay()].slice(0, 3)} ${nice(t)}</span></div>` }
     if (m !== mon) { mon = m; h += `<div class="tl-m">${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][it.dt.getMonth()]} <small>${it.dt.getFullYear()}</small></div>` }
     const past = (it.end || it.dt) < t, dd = `<div class="tl-d"><small>${DOW[it.dt.getDay()].slice(0, 3)}</small><b>${it.dt.getDate()}</b></div>`;
-    if (it.k === "phase") { const Q = PH[it.p]; h += `<button class="tl-i phase ${past ? "past" : ""}" style="--c:${PCOL[it.p]}" data-mph="${it.p}">${dd}<div class="tl-c"><small>Phase ${Q.n} begins</small><b>${esc(Q.name)}</b><span>${esc((Q.purpose || "").split(/[.!]/)[0])}</span></div>${phaseWon(it.p) ? `<em class="won">🏆</em>` : ""}</button>` }
+    if (it.k === "phase") { const Q = PH[it.p]; h += `<button class="tl-i phase ${past ? "past" : ""}" style="--c:${pcol(it.p)}" data-mph="${it.p}">${dd}<div class="tl-c"><small>Phase ${Q.n} begins</small><b>${esc(Q.name)}</b><span>${esc((Q.purpose || "").split(/[.!]/)[0])}</span></div>${phaseWon(it.p) ? `<em class="won">🏆</em>` : ""}</button>` }
     else if (it.k === "week") { const s = weekState(it.p, it.w), cur = it.p === T.p && it.w === T.w, full = s.full && s.real > 0;
-      h += `<button class="tl-i week ${past && !cur ? "past" : ""} ${cur ? "cur" : ""}" style="--c:${PCOL[it.p]}" data-wk="${it.p}.${it.w}">${dd}<div class="tl-c"><b>Lifting week ${PH[it.p].weeks[it.w].n}</b><span>${esc(PH[it.p].short)} · ${s.done}/${s.tot} workouts${cur ? " · this week" : ""}</span></div><div class="wkdots">${PH[it.p].days.filter(D => !skipMsg(it.p, it.w, D.k)).map(D => `<i class="${isDone(it.p, it.w, D.k) ? "on" : isExc(it.p, it.w, D.k) ? "ex" : ""}"></i>`).join("")}</div>${full ? `<em class="won">✓</em>` : ""}</button>` }
-    else if (it.k === "game" || it.k === "trip") { const away = it.ha === "away";
-      h += `<div class="tl-i game ${past ? "past" : ""} ${it.fall ? "fall" : ""}">${dd}${oppBadge(it.opp, 38)}<div class="tl-c"><b>${away ? "@ " : "vs "}${esc(it.opp)}</b><span>${it.fall ? "Fall game" : it.k === "trip" ? "Road trip" : "Spring game"}${it.n ? " · " + it.n + "-game series" : ""}${it.end ? " · thru " + nice(it.end) : ""}${it.time ? " · " + esc(it.time) : ""}</span></div><em class="ha ${away ? "a" : "h"}">${away ? "AWAY" : "HOME"}</em></div>` }
+      h += `<button class="tl-i week ${past && !cur ? "past" : ""} ${cur ? "cur" : ""}" style="--c:${pcol(it.p)}" data-wk="${it.p}.${it.w}">${dd}<div class="tl-c"><b>Lifting week ${PH[it.p].weeks[it.w].n}</b><span>${esc(PH[it.p].short)} · ${s.done}/${s.tot} workouts${cur ? " · this week" : ""}</span></div><div class="wkdots">${PH[it.p].days.filter(D => !skipMsg(it.p, it.w, D.k)).map(D => `<i class="${isDone(it.p, it.w, D.k) ? "on" : isExc(it.p, it.w, D.k) ? "ex" : ""}"></i>`).join("")}</div>${full ? `<em class="won">✓</em>` : ""}</button>` }
+    else if (it.k === "game" || it.k === "trip") { const away = it.ha === "away", tbd = it.ha === "tbd";
+      h += `<div class="tl-i game ${past ? "past" : ""} ${it.fall ? "fall" : ""}">${dd}${oppBadge(it.opp, 38)}<div class="tl-c"><b>${tbd ? "" : away ? "@ " : "vs "}${esc(it.opp)}</b><span>${it.fall ? "Fall game" : it.k === "trip" ? "Road trip" : "Spring game"}${it.n ? " · " + it.n + "-game series" : ""}${it.end ? " · thru " + nice(it.end) : ""}${it.time ? " · " + esc(it.time) : ""}${it.note ? " · " + esc(it.note) : ""}</span></div><em class="ha ${away ? "a" : "h"}">${tbd ? "TBD" : away ? "AWAY" : "HOME"}</em></div>` }
     else if (it.k === "break") h += `<div class="tl-i brk ${past ? "past" : ""}">${dd}<div class="tl-c"><b>${esc(it.t)}</b><span>${nice(it.dt)} – ${nice(it.end)} · ${esc(it.s)}</span></div></div>`;
     else h += `<div class="tl-i ${it.k} ${it.big ? "big" : ""} ${past ? "past" : ""}">${dd}<i class="tl-ic">${it.k === "milestone" ? (it.tourney ? "🏆" : "★") : "◆"}</i><div class="tl-c"><b>${esc(it.t)}</b><span>${esc(it.s || "")}</span></div></div>` });
   if (!todayDone) h += `<div class="tl-today" id="tltoday"><span>Today</span></div>`;
-  return h + `</div><p class="fine">Games and team dates come from the Cleary Baseball 2026-27 calendar.</p></div><button class="gotoday" data-gotoday>${I.bolt}<span>Go to today</span></button>` }
+  return h + `</div><p class="fine">Games and team dates come from the Cleary Baseball 2026-27 calendar.</p><div class="tl-pad"></div></div><button class="gotoday" data-gotoday>${I.bolt}<span>Go to today</span></button>` }
 function seasonInit() { scrollTo(0, 0) }
 function goToday() { const e = $("#tltoday"); if (e) { const y = e.getBoundingClientRect().top + scrollY - 170; window.scrollTo({ top: Math.max(0, y), behavior: RM ? "auto" : "smooth" }) } }
 

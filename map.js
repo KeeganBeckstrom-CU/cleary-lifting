@@ -2,10 +2,12 @@
 "use strict";
 const MAPW = 400;
 const ZONES = [
-  { ps: [0, 1], name: "Fall Ball", sky: ["#3B1D3F", "#7A3B2E", "#C9692E"], kind: "fall" },
-  { ps: [2, 3], name: "Big Gain Season", sky: ["#0B1A3D", "#132B57", "#1E3F70"], kind: "winter" },
-  { ps: [4, 5], name: "Winter Break · Pre-Season", sky: ["#120B2E", "#1D1446", "#0E2A44"], kind: "storm" },
-  { ps: [6, 7, 8, 9], name: "In-Season", sky: ["#02060F", "#061230", "#0A1C44"], kind: "stadium" }];
+  { ids: ["p1", "p2"], name: "Fall Ball", sky: ["#3B1D3F", "#7A3B2E", "#C9692E"], kind: "fall" },
+  { ids: ["p3", "p4"], name: "Big Gain Season", sky: ["#0B1A3D", "#132B57", "#1E3F70"], kind: "winter" },
+  { ids: ["p5", "p6", "p11"], name: "Winter Break · Pre-Season", sky: ["#120B2E", "#1D1446", "#0E2A44"], kind: "storm" },
+  { ids: ["p7", "p8", "p9", "p10"], name: "In-Season", sky: ["#02060F", "#061230", "#0A1C44"], kind: "stadium" }];
+/* zones follow the phase ids, so a team whose program has extra phases (WLN) still lands in the right zone */
+ZONES.forEach(z => z.ps = z.ids.map(id => PH.findIndex(Q => Q.id === id)).filter(i => i >= 0));
 function mapLayout() { return memo("maplay", () => { const pts = [], marks = []; let y = 0, i = 0;
   PH.forEach((Q, p) => { y += p ? 190 : 260; marks.push({ p, y: y - 95 }); Q.weeks.forEach((W, w) => { pts.push({ p, w, n: W.n, y, i }); y += 92; i++ }) });
   const H = y + 260; pts.forEach(q => { q.y = H - q.y; q.x = 200 + 118 * Math.sin(q.i * .78 + .4) }); marks.forEach(m => { m.y = H - m.y; m.x = 200 + 118 * Math.sin((pts.find(q => q.p === m.p).i - .5) * .78 + .4) });
@@ -37,7 +39,7 @@ function decoStorm(t, b, s) { const r = R(s); let o = "";
   for (let i = 0; i < 6; i++) { const x = r() * 400, y = t + 80 + r() * (b - t - 100); o += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${60 + r() * 50}" ry="${14 + r() * 10}" fill="#2B2350" opacity=".7"/>` } return o }
 function decoStadium(t, b, s, L, curI) { let o = ""; const r = R(s);
   const dy = t + (b - t) * .5; o += `<g transform="translate(200,${dy})" opacity=".55"><path d="M0,-150 L150,0 L0,150 L-150,0Z" fill="#0E3B22"/><path d="M0,-110 L110,0 L0,110 L-110,0Z" fill="#7A4E2A" opacity=".55"/><path d="M0,-78 L78,0 L0,78 L-78,0Z" fill="#11502C"/><circle r="12" fill="#8B5A2B"/>${[[0, -110], [110, 0], [0, 110], [-110, 0]].map(([x, y]) => `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#fff" transform="rotate(45 ${x} ${y})"/>`).join("")}</g>`;
-  const ps = L.pts.filter(q => q.p >= 6), lit = q => q.i <= curI;
+  const ps = L.pts.filter(q => ZONES[3].ps.includes(q.p)), lit = q => q.i <= curI;
   [[32, t + 220, 0], [368, t + 380, 1], [32, b - 420, 2], [368, b - 200, 3]].forEach(([x, y], k) => { const q = ps[Math.min(ps.length - 1, Math.floor((3 - k) / 4 * ps.length))]; const on = q && lit(q);
     o += `<g class="ltower ${on ? "on" : ""}" transform="translate(${x},${y})"><rect x="-3" y="0" width="6" height="120" fill="#1F2A44"/><rect x="-26" y="-34" width="52" height="34" rx="3" fill="#111A30"/>${[0, 1, 2].map(rw => [0, 1, 2, 3].map(c => `<circle cx="${-18 + c * 12}" cy="${-26 + rw * 10}" r="3.6" class="bulb" style="--k:${(rw * 4 + c) * .06}s"/>`).join("")).join("")}${on ? `<path d="M-26,0 L${x < 200 ? 260 : -260},230 L${x < 200 ? 120 : -120},260Z" fill="url(#beam)" opacity=".5"/>` : ""}</g>` });
   for (let i = 0; i < 5; i++) { const x = 40 + r() * 320, y = t + 30 + r() * 120; o += `<g class="fw" style="--d:${(i * 1.1).toFixed(1)}s" transform="translate(${x.toFixed(0)},${y.toFixed(0)})">${Array.from({ length: 12 }, (_, j) => { const a = j / 12 * Math.PI * 2; return `<line x2="${(Math.cos(a) * 22).toFixed(1)}" y2="${(Math.sin(a) * 22).toFixed(1)}" stroke="${["#F3C34A", "#E8274F", "#fff", "#5AA9FF"][i % 4]}" stroke-width="2.4" stroke-linecap="round"/>` }).join("")}</g>` } return o }

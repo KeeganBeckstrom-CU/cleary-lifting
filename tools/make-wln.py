@@ -14,8 +14,10 @@ s = s.replace('content="CU Lifting"', 'content="WLN Lifting"')
 s = re.sub(r'<link rel="stylesheet" href="style\.css\?v=\d+">\n?', '<style>html,body{background:#0B0B0D}</style>\n', s)
 # code lives one folder up
 s = re.sub(r'<script src="(?!https?:)([^"]+)"', r'<script src="../\1"', s)
-# no Cleary games or dates on the WLN season timeline
-s = re.sub(r'(<script src="\.\./sched\.js\?v=\d+"></script>)', r'\1<script>window.SCHED = []</script>', s)
+# WLN's own games on the season timeline
+s = re.sub(r'<script src="\.\./sched\.js\?v=(\d+)"></script>', r'<script src="../sched-wln.js?v=\1"></script>', s)
+# high school timing of the program (after data.js, before anything reads it)
+s = re.sub(r'(<script src="\.\./data\.js\?v=(\d+)"></script>)', r'\1\n<script src="../wln-program.js?v=\2"></script>', s)
 s = s.replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- Generated from ../index.html by tools/make-wln.py. Don't edit by hand. -->", 1)
 (root / "wln" / "index.html").write_text(s)
 print("wrote wln/index.html")

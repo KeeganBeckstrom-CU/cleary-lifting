@@ -1,0 +1,32 @@
+/* Walled Lake Northern Baseball 2027 schedule, from the WLN Pitching app (its "WLN Baseball 2026-27'" Google Calendar, read Nov 10, 2026).
+   Same format as sched.js. k: game | event | milestone   ·   ha: home | away | tbd */
+window.SCHED = [
+  { d: "2027-04-06", k: "game", opp: "Notre Dame Prep", ha: "away" },
+  { d: "2027-04-07", k: "game", opp: "Livonia Stevenson", ha: "home" },
+  { d: "2027-04-08", k: "game", opp: "North Farmington", ha: "away" },
+  { d: "2027-04-10", k: "game", opp: "Clarkston", ha: "home" },
+  { d: "2027-04-12", k: "game", opp: "Notre Dame Prep", ha: "home" },
+  { d: "2027-04-13", k: "game", opp: "Walled Lake Central", ha: "home" },
+  { d: "2027-04-15", k: "game", opp: "Livonia Franklin", ha: "away" },
+  { d: "2027-04-17", k: "game", opp: "Plymouth", ha: "home" },
+  { d: "2027-04-19", k: "game", opp: "Livonia Churchill", ha: "away" },
+  { d: "2027-04-21", k: "game", opp: "Milford", ha: "home" },
+  { d: "2027-04-22", k: "game", opp: "Milford", ha: "away" },
+  { d: "2027-04-24", k: "game", opp: "Opponent TBD", ha: "tbd", note: "Possible doubleheader" },
+  { d: "2027-04-26", k: "game", opp: "Farmington", ha: "away" },
+  { d: "2027-04-28", k: "game", opp: "South Lyon East", ha: "away" },
+  { d: "2027-04-29", k: "game", opp: "South Lyon East", ha: "home" },
+  { d: "2027-04-30", k: "game", opp: "West Bloomfield", ha: "home" },
+  { d: "2027-05-04", k: "game", opp: "Lakeland", ha: "away" },
+  { d: "2027-05-05", k: "game", opp: "Lakeland", ha: "home" },
+  { d: "2027-05-08", k: "game", opp: "Midland", ha: "home" },
+  { d: "2027-05-11", k: "game", opp: "Walled Lake Western", ha: "home" },
+  { d: "2027-05-12", k: "game", opp: "Walled Lake Western", ha: "away" },
+  { d: "2027-05-13", k: "game", opp: "Novi", ha: "home" },
+  { d: "2027-05-15", k: "game", opp: "Canton", ha: "home" },
+  { d: "2027-05-17", k: "game", opp: "Rochester", ha: "home" },
+  { d: "2027-05-18", k: "game", opp: "South Lyon", ha: "home" },
+  { d: "2027-05-19", k: "game", opp: "South Lyon", ha: "away" },
+  { d: "2027-05-22", k: "game", opp: "Imlay City", ha: "away" },
+  { d: "2027-05-27", k: "game", opp: "Brighton", ha: "away" }
+];
