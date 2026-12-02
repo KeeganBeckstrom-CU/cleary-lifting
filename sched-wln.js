@@ -30,3 +30,28 @@ window.SCHED = [
   { d: "2027-05-22", k: "game", opp: "Imlay City", ha: "away" },
   { d: "2027-05-27", k: "game", opp: "Brighton", ha: "away" }
 ];
+
+/* opponent logos (from the WLN PDP), shown on the Season tab */
+window.OPP_LOGOS = {
+  "Lakeland": "logos/wln/lakeland.webp",
+  "Milford": "logos/wln/milford.webp",
+  "South Lyon": "logos/wln/south-lyon.webp",
+  "Walled Lake Central": "logos/wln/wl-central.webp",
+  "South Lyon East": "logos/wln/south-lyon-east.webp",
+  "Walled Lake Western": "logos/wln/wl-western.webp",
+  "Farmington": "logos/wln/farmington.webp",
+  "North Farmington": "logos/wln/north-farmington.webp",
+  "Livonia Churchill": "logos/wln/churchill.webp",
+  "Livonia Franklin": "logos/wln/franklin.webp",
+  "Livonia Stevenson": "logos/wln/stevenson.webp",
+  "Notre Dame Prep": "logos/wln/notre-dame-prep.webp",
+  "Clarkston": "logos/wln/clarkston.webp",
+  "Plymouth": "logos/wln/plymouth.webp",
+  "Midland": "logos/wln/midland.webp",
+  "Novi": "logos/wln/novi.webp",
+  "Canton": "logos/wln/canton.webp",
+  "Rochester": "logos/wln/rochester.webp",
+  "Imlay City": "logos/wln/imlay-city.webp",
+  "Brighton": "logos/wln/brighton.webp",
+  "West Bloomfield": "logos/wln/west-bloomfield.webp"
+};

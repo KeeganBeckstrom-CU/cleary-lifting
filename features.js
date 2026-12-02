@@ -8,7 +8,10 @@ const SFILTERS = [["all", "Everything"], ["games", "Games"], ["lift", "Lifting"]
 let SFILT = "all";
 
 /* ---------- season timeline ---------- */
-function oppBadge(name, sz) { const h = hashStr(name), cols = ["#B30838", "#1D4A9A", "#2FB873", "#E0712B", "#6C7BF0", "#1FA0A0", "#9B7BFF", "#C98A12"], c = cols[h % cols.length];
+/* opponent logo when we have one (sched.js / sched-wln.js), otherwise their initials on a colored disc */
+function oppBadge(name, sz) { const lg = (window.OPP_LOGOS || {})[name];
+  if (lg) return `<span class="opp lg" style="width:${sz || 40}px;height:${sz || 40}px"><img src="${((window.TEAM && TEAM.root) || "") + lg}" alt="${esc(name)}" loading="lazy"></span>`;
+  const h = hashStr(name), cols = ["#B30838", "#1D4A9A", "#2FB873", "#E0712B", "#6C7BF0", "#1FA0A0", "#9B7BFF", "#C98A12"], c = cols[h % cols.length];
   const ini = name.replace(/\b(CC|U)\b/g, "").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 3).toUpperCase() || name.slice(0, 2).toUpperCase();
   return `<span class="opp" style="--c:${c};width:${sz || 40}px;height:${sz || 40}px"><b>${esc(ini)}</b></span>` }
 function seasonItems() { const out = [];
