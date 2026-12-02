@@ -39,3 +39,22 @@ window.SCHED = [
   { d: "2027-05-03", k: "game", opp: "Wayne State", ha: "away", time: "2:00" },
   { d: "2027-05-05", k: "milestone", t: "WHAC Tournament", s: "Postseason", big: 1, tourney: 1 }
 ];
+
+/* opponent logos (from the Cleary PDP), shown on the Season tab */
+window.OPP_LOGOS = {
+  "Pikeville": "logos/cu/pikeville.webp",
+  "Rio Grande": "logos/cu/rio-grande.webp",
+  "Lindsey Wilson": "logos/cu/lindsey-wilson.webp",
+  "Cornerstone": "logos/cu/cornerstone.webp",
+  "RCU": "logos/cu/rochester-christian.webp",
+  "UNOH": "logos/cu/northwestern-ohio.webp",
+  "UMD": "logos/cu/michigan-dearborn.webp",
+  "Madonna": "logos/cu/madonna.webp",
+  "Indiana Tech": "logos/cu/indiana-tech.webp",
+  "Aquinas": "logos/cu/aquinas.webp",
+  "LTU": "logos/cu/lawrence-tech.webp",
+  "Defiance": "logos/cu/defiance.webp",
+  "Midway": "logos/cu/midway.webp",
+  "Great Lakes Christian": "logos/cu/great-lakes-christian.webp",
+  "Wayne State": "logos/cu/wayne-state.webp"
+};
