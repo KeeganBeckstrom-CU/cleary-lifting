@@ -139,12 +139,13 @@ function exHTML(b, bi, e, ei, W, r) { const { p, w, d } = WO, id = bi + "." + ei
   if (hurt) return h + `<div class="hurt">Skipped — hurt. Counts as done, your streak is safe. <button class="linkb sm" data-hurt="${id}">Undo</button></div></div>`;
   const R = rows(W); let nextIdx = R.findIndex((_, si) => !(r.s && r.s[id + "." + si] && r.s[id + "." + si].d));
   h += `<div class="sets">` + R.map((Rw, si) => { const k = id + "." + si, v = (r.s && r.s[k]) || {}, P = parseT(Rw.t, e), sg = W.wt ? suggest(p, w, d, bi, ei, si, Rw) : null, timed = P.secs || P.maxt;
-    const repsPh = P.raw ? "reps" : P.maxt ? "sec" : P.secs ? P.big : P.big;
+    const repsPh = P.raw ? "reps" : P.maxt ? "sec" : P.secs ? P.big : P.big, CL = clusterOf(Rw.t), CV = CL && clusterVals(Rw, v.r);
     return `<div class="srow ${v.d ? "done" : ""} ${Rw.warm ? "warm" : ""} ${Rw.opt ? "optset" : ""}" data-k="${k}"><div class="sl">${esc(Rw.warm ? "WU" : Rw.lab)}${Rw.opt ? "<i>optional</i>" : ""}</div>
      <div class="tg">${esc(P.big)}<small>${esc(P.small)}</small></div><div class="ins">${W.wt ? `<label class="f"><input inputmode="decimal" data-w="${k}" value="${esc(v.w || "")}" placeholder="${sg ? sg.next : ""}"><span>lb</span></label>` : ""}
-     <label class="f reps"><input inputmode="numeric" data-r="${k}" value="${esc(v.r || "")}" placeholder="${esc(repsPh)}"></label>${timed ? `<button class="tbtn" data-hold="${P.secs || 0}|${k}">▶</button>` : ""}</div>
+     ${CL ? "" : `<label class="f reps"><input inputmode="numeric" data-r="${k}" value="${esc(v.r || "")}" placeholder="${esc(repsPh)}"></label>`}${timed ? `<button class="tbtn" data-hold="${P.secs || 0}|${k}">▶</button>` : ""}</div>
      <button class="ck" data-ck="${k}" aria-label="Done">${I.check}</button>
-     ${sg && !v.d ? `<div class="sug">Last: <b>${esc(sg.last.w)}${sg.last.r ? "×" + esc(sg.last.r) : ""}</b> → try <button class="tryb" data-try="${k}|${sg.next}">${sg.next} lb</button></div>` : ""}
+     ${CL ? `<div class="clu"><small>Reps</small>${CL.map((n, j) => `${j ? `<i>·</i>` : ""}<input inputmode="numeric" maxlength="2" data-cr="${k}|${j}" data-cn="${n}" value="${esc(CV[j])}" placeholder="${n}" aria-label="Mini-set ${j + 1} reps">`).join("")}<button class="tryb ghost" data-rest="15" data-restl="Cluster rest">⏱ 10-15s between</button></div>` : ""}
+     ${sg && !v.d ? `<div class="sug">Last: <b>${esc(sg.last.w)}${repsText(Rw, sg.last.r) ? "×" + esc(repsText(Rw, sg.last.r)) : ""}</b> → try <button class="tryb" data-try="${k}|${sg.next}">${sg.next} lb</button></div>` : ""}
      ${si === nextIdx && si > 0 && !v.d && r.s && r.s[id + "." + (si - 1)] && (r.s[id + "." + (si - 1)].w || r.s[id + "." + (si - 1)].r) ? `<div class="sug"><button class="tryb ghost" data-same="${k}">Same as last set</button></div>` : ""}</div>` }).join("") + `</div>`;
   h += `<div class="exf"><input class="note-in" data-note="${id}" value="${esc((r.n && r.n[id]) || "")}" placeholder="Note for coach (optional)" maxlength="120"><button class="linkb sm" data-hurt="${id}">Hurt — skip</button></div>`;
   return h + `</div>` }
@@ -442,11 +443,13 @@ document.addEventListener("click", e => { const t = e.target.closest("button,[da
   if (D.same) { const k = D.same, [a, b, si] = k.split("."), pr = rec(WO.p, WO.w, WO.d).s[a + "." + b + "." + (si - 1)] || {}; if (pr.w) setVal(k, "w", pr.w); if (pr.r) setVal(k, "r", pr.r); woRender(true); return }
   if (D.var) { const [id, v] = D.var.split("|"); const r = rec(WO.p, WO.w, WO.d); r.v[id] = r.v[id] === v ? "" : v; save(); MEMO = {}; woRender(true); return }
   if (D.hurt) { const r = rec(WO.p, WO.w, WO.d), k = "i" + D.hurt; if (r.x[k]) delete r.x[k]; else r.x[k] = 1; save(); MEMO = {}; woRender(true); return }
-  if (D.hold) { const [s, k] = D.hold.split("|"); hold(+s, k); return } if (D.rest) { startRest(+D.rest); return } if (D.clock) { startRest(+D.clock, "AMRAP clock"); return }
+  if (D.hold) { const [s, k] = D.hold.split("|"); hold(+s, k); return } if (D.rest) { startRest(+D.rest, D.restl); return } if (D.clock) { startRest(+D.clock, "AMRAP clock"); return }
   if (D.radd) { if (RT) { RT.end += +D.radd * 1000; RT.tot = Math.max(RT.tot, Math.ceil((RT.end - Date.now()) / 1000)); RT.rang = 0; drawRest() } return } if ("rskip" in D) { stopRest(); return }
   if ("plates" in D) { plates(); return } if ("finish" in D) { finishWorkout(); return } });
 document.addEventListener("input", e => { const t = e.target, D = t.dataset; if (D.nd || D.nt) { nutInput(t); return } if (!WO) return;
-  if (D.w) setVal(D.w, "w", t.value.replace(/[^\d.]/g, "")); else if (D.r) setVal(D.r, "r", t.value); else if (D.note) { const r = rec(WO.p, WO.w, WO.d); r.n[D.note] = t.value; save() } else if (D.rounds) { const r = rec(WO.p, WO.w, WO.d); r.n["r" + D.rounds] = t.value; save() } });
+  if (D.w) setVal(D.w, "w", t.value.replace(/[^\d.]/g, "")); else if (D.r) setVal(D.r, "r", t.value); else if (D.cr) { const k = D.cr.split("|")[0], L = $$(`[data-cr^="${k}|"]`); t.value = t.value.replace(/\D/g, "");
+    const a = L.map(x => x.value); setVal(k, "r", a.some(x => x) ? a.join(",") : "");
+    const j = L.indexOf(t); if (t.value && t.value.length >= String(D.cn).length && L[j + 1] && !L[j + 1].value) L[j + 1].focus() } else if (D.note) { const r = rec(WO.p, WO.w, WO.d); r.n[D.note] = t.value; save() } else if (D.rounds) { const r = rec(WO.p, WO.w, WO.d); r.n["r" + D.rounds] = t.value; save() } });
 document.addEventListener("change", async e => { const t = e.target; if (t.dataset.nd || t.dataset.nt) { saveNow(); return } if (t.matches("[data-photo]")) { const f = t.files[0]; if (!f) return; const img = await loadImg(URL.createObjectURL(f)); const c = document.createElement("canvas"), s = 420 / Math.max(img.width, img.height); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); CFG.photo = c.toDataURL("image/jpeg", .82); saveNow(); render() } });
 addEventListener("visibilitychange", () => { if (!document.hidden && RT) drawRest() });
 

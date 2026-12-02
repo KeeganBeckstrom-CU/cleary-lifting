@@ -93,7 +93,19 @@ function findToday() { const t = today0(); let hit = null;
   return { p: hit.p, w: hit.w, d, pre: hit.pre, post: hit.post } }
 
 /* ---------- numbers: volume, top sets, PRs ---------- */
-function repsOf(R, v) { const n = parseInt(v.r) || String(R.t).replace(/^x/, "").split(/[-,+ ]/).map(x => parseInt(x)).filter(x => x > 0).slice(0, /,/.test(R.t) ? 9 : 1).reduce((a, x) => a + x, 0) || 1; return /sec/.test(R.t) ? 1 : n }
+/* ---------- cluster sets ("3,3,3" = 3 reps, 10-15s rest, 3 reps, 10-15s rest, 3 reps) ---------- */
+function clusterOf(t) { const s = String(t || "").trim().replace(/^x\s*/, ""); return /^\d+(\s*,\s*\d+)+$/.test(s) ? s.split(",").map(x => +x) : null }
+/* reps typed per mini-set → array (one entry per cluster, "" = not typed). Also repairs older entries typed
+   without commas on the number pad: "333" → 3,3,3 · "3" → 3 each · "9" → total spread across the clusters */
+function clusterVals(R, r) { const C = clusterOf(R && R.t); if (!C) return null; const s = String(r == null ? "" : r).trim(); if (!s) return C.map(() => "");
+  if (/,/.test(s)) { const a = s.split(","); return C.map((_, j) => (a[j] || "").replace(/\D/g, "")) }
+  const dg = s.replace(/\D/g, ""), mx = Math.max(...C); if (!dg) return C.map(() => "");
+  if (dg.length === C.length && [...dg].every(c => +c <= mx + 2)) return [...dg];
+  const n = +dg; if (n <= mx) return C.map(() => String(n));
+  const base = Math.floor(n / C.length), rem = n % C.length; return C.map((_, j) => String(base + (j < rem ? 1 : 0))) }
+function repsText(R, r) { const V = clusterVals(R, r); if (!V) return r || ""; if (V.every(x => x === "")) return ""; const C = clusterOf(R.t); return V.map((x, j) => x === "" ? C[j] : x).join(",") }
+function repsOf(R, v) { const C = clusterOf(R.t); if (C) { const V = clusterVals(R, v.r); return V.reduce((a, x, j) => a + (x === "" ? C[j] : +x), 0) }
+  const n = parseInt(v.r) || String(R.t).replace(/^x/, "").split(/[-,+ ]/).map(x => parseInt(x)).filter(x => x > 0).slice(0, /,/.test(R.t) ? 9 : 1).reduce((a, x) => a + x, 0) || 1; return /sec/.test(R.t) ? 1 : n }
 function sessionStats(p, w, d) { const r = peek(p, w, d) || {}; let sets = 0, lb = 0;
   (PH[p].prog[d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { const W = Wk(e, w); if (!W) return; rows(W).forEach((R, si) => { const v = r.s && r.s[bi + "." + ei + "." + si]; if (!v || !v.d) return; sets++; if (+v.w > 0) lb += +v.w * repsOf(R, v) }) }));
   return { sets, lb } }
