@@ -11,8 +11,9 @@ const actPct = pc => pc == null ? "–" : pc === -1 ? "EX" : pc >= 100 ? "100%" 
 const actInit = n => String(n || "?").split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const actTime = ms => { const d = new Date(+ms); let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, "0"), ap = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + ":" + m + " " + ap };
 const actDay = iso => { const d = pd(iso), t = ymd(today0()), y = ymd(addD(today0(), -1)); return iso === t ? "Today" : iso === y ? "Yesterday" : DOW[d.getDay()].slice(0, 3) + " " + (d.getMonth() + 1) + "/" + d.getDate() };
-function actAgo(p) { if (p.t1) { const m = Math.round((Date.now() - p.t1) / 6e4); if (m < 60) return m < 2 ? "just now" : m + "m ago"; if (m < 1440 && ymd(new Date(p.t1)) === ymd(today0())) return Math.round(m / 60) + "h ago" }
-  if (p.ds == null) return "—"; return p.ds === 0 ? "today" : p.ds === 1 ? "yesterday" : p.ds + "d ago" }
+function actAgo(p) { if (!p.at) return "—"; const m = Math.round((Date.now() - p.at) / 6e4);
+  if (p.atTime && m < 60) return m < 2 ? "just now" : m + "m ago"; if (p.atTime && m < 1440 && ymd(new Date(p.at)) === ymd(today0())) return Math.round(m / 60) + "h ago";
+  const ds = Math.round((today0() - pd(ymd(new Date(p.at)))) / 864e5); return ds <= 0 ? "today" : ds === 1 ? "yesterday" : ds + "d ago" }
 
 /* every scheduled lift day we know about for one player (his 4-week window), oldest first */
 function actDays(p) { const s = p.s || {}, out = [], seen = {}, tI = ymd(today0());
@@ -28,7 +29,9 @@ function actProg(x, dt) { if (x && x.k) { const m = /^(p\d+)-w(\d+)-(d\d)$/.exec
 
 function actPlayers() { const keep = CPOS; CPOS = "all"; const PL = cPlayers(); CPOS = keep;
   return PL.map(p => { const sess = (p.s && p.s.sess) || [], top = sess.find(x => x && x.t1); const t1 = top ? +top.t1 : 0;
-    return Object.assign(p, { t1, at: t1 || (p.last ? p.last.getTime() + 12 * 3600e3 : 0) }) }) }
+    const sAt = Date.parse((p.s && p.s.at) || "") || 0; /* last time anything he did in the app synced: sets, warm-ups, readiness, weigh-ins */
+    const at = Math.max(t1, sAt), noon = p.last ? p.last.getTime() + 12 * 3600e3 : 0;
+    return Object.assign(p, { t1, at: at || noon, atTime: !!at }) }) }
 
 function teamActHTML() {
   if (!CT.loaded) { if (!CT.busy) setTimeout(() => coachLoad().then(() => { if (view === "team" && BOARD === "act") render() }), 0);
@@ -40,14 +43,14 @@ function teamActHTML() {
     const chip = d => { const fut = d.dt && d.dt > tI, rest = d.pc == null && !d.lifted;
       if (fut || rest || !d.dt) return `<span class="tachip ${fut ? "up" : "rest"}"><small>${esc(d.lab)}</small><b>${fut ? "·" : "–"}</b></span>`;
       return `<button type="button" class="tachip ${d.lifted ? "lg" : actCls(d.pc)}" data-tad="${esc(p.id)}|${d.dt}"><small>${esc(d.lab)}</small><b>${d.lifted ? "●" : actPct(d.pc)}</b></button>` };
-    const sub = p.last ? "Last lift " + actDay(ymd(p.last)) + (p.t1 && ymd(new Date(p.t1)) === ymd(p.last) ? " · " + actTime(p.t1) : "") : "No lifts logged yet";
+    const sub = p.at ? "Last activity " + actDay(ymd(new Date(p.at))) + (p.atTime ? " · " + actTime(p.at) : "") : "No activity yet";
     return `<div class="tarow"><button type="button" class="tahead" data-tap="${esc(p.id)}"><span class="taav">${esc(actInit(p.name))}</span><span class="tan"><b>${esc(p.name)}</b><small>${p.pos === "Pitcher" ? "P" : p.pos ? "POS" : "—"}${p.inj ? " · 🩹" : ""} · ${esc(sub)}</small></span><span class="taago">${esc(actAgo(p))}</span><i class="cv">›</i></button>
       <div class="tachips">${wk.map(chip).join("")}<span class="tawk ${p.est || p.wpct == null ? "" : actCls(p.wpct)}"><small>Week</small><b>${p.est ? "…" : cPct(p.wpct)}</b></span></div></div>` };
   return `<div class="cs4 tasum"><div><b>${todayN}</b><small>lifted today</small></div><div><b>${active.length}<i>/${PL.length}</i></b><small>active</small></div><div><b>${avg == null ? "—" : avg + "%"}</b><small>wk ${wkN} avg</small></div></div>
    <div class="seg tapos">${[["all", "Everyone"], ["Pitcher", "Pitchers"], ["Position", "Position"]].map(([k, l]) => `<button class="${CPOS === k ? "on" : ""}" data-cpos="${k}">${l}</button>`).join("")}</div>
    <div class="talist">${active.map(row).join("") || `<p class="fine">Nobody has logged a lift yet.</p>`}</div>
    ${quiet.length ? `<details class="taquiet" ${active.length ? "" : "open"}><summary>${quiet.length} with no activity yet</summary><div class="talist">${quiet.map(row).join("")}</div></details>` : ""}
-   <p class="fine">Most recently active first. % = sets done that day (warm-ups not counted). Tap a day to see everything he did, or a name for his latest day. Only coaches see this.</p>
+   <p class="fine">Most recently active first. % = sets done that day (warm-ups not counted). Last activity = the last time he did anything in the app (sets, warm-ups, readiness check-in). Tap a day to see everything he did, or a name for his latest lift. Only coaches see this.</p>
    <button class="pill ghost wide" data-creload>${CT.busy ? "Refreshing…" : "Refresh"}</button>` }
 
 /* one player's day: % done, when, and every lift with the sets he logged */
