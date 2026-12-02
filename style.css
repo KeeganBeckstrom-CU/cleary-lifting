@@ -722,3 +722,47 @@ button.br{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;g
 .ctile:active{transform:scale(.97)}
 .crow2{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;width:100%}
 .crow2 .cn b{display:block;font-size:14px}.crow2 .cn small{color:var(--dim);font-size:11.5px;font-weight:700}
+
+/* ===== Team → Total Activity (coaches) ===== */
+.tasum{margin-top:2px}.tasum div{text-align:center}
+.tapos{margin-top:8px}
+.talist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.tarow{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:9px}
+.tahead{display:grid;grid-template-columns:38px minmax(0,1fr) auto 10px;gap:10px;align-items:center;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.tahead .cv{font-style:normal;color:var(--mute);font-weight:800}
+.taav{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#B30838,#5A0620);color:#fff;font:800 16px var(--hd);letter-spacing:.5px}
+.tan b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tan small{color:var(--dim);font-size:11.5px;font-weight:700}
+.taago{font:800 13px var(--hd);color:var(--gold);letter-spacing:.3px;text-transform:uppercase;white-space:nowrap}
+.tachips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.tachips::-webkit-scrollbar{display:none}
+.tachip,.tawk{flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 4px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid transparent;color:var(--dim);font:inherit;cursor:pointer}
+.tachip small,.tawk small{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--mute)}
+.tachip b,.tawk b{font:800 16px var(--hd)}
+.tachip.g,.tawk.g{background:rgba(47,184,115,.18);color:#7FE0A8}.tachip.m,.tawk.m{background:rgba(243,195,74,.15);color:var(--gold)}
+.tachip.l,.tachip.z,.tawk.l,.tawk.z{background:rgba(232,39,79,.14);color:#FF8AA0}.tachip.lg{background:rgba(74,144,226,.2);color:#8FC1FF}
+.tachip.exc{color:var(--mute)}.tachip.rest,.tachip.up{background:transparent;border:1px dashed var(--line2);cursor:default}
+.tawk{cursor:default;border:1px solid var(--line2);background:rgba(5,11,28,.45);flex:0 0 58px}
+.tachip.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+.tachip.sm{flex:0 0 auto;min-width:62px}.tachip.sm small{font-size:9.5px}
+.taquiet{margin-top:12px}.taquiet summary{cursor:pointer;color:var(--mute);font-weight:700}
+.tash{display:flex;flex-direction:column;gap:12px}
+.tadn{display:grid;grid-template-columns:40px 1fr 40px;gap:10px;align-items:center;text-align:center}
+.tadn button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--text);font-size:22px;font-weight:800}.tadn button:disabled{opacity:.3}
+.tadn b{display:block;font:800 20px var(--hd);text-transform:uppercase;letter-spacing:.4px}.tadn small{color:var(--mute);font-weight:700;font-size:12px}
+.tastrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}.tastrip::-webkit-scrollbar{display:none}
+.tatop{display:flex;gap:14px;align-items:center}
+.taring{--p:0;--c:var(--dim);flex:0 0 96px;width:96px;height:96px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,var(--bg2) 78%,transparent 79% 100%),conic-gradient(var(--c) calc(var(--p)*1%),rgba(255,255,255,.08) 0)}
+.taring.g{--c:#2FB873}.taring.m{--c:var(--gold)}.taring.l,.taring.z{--c:#E8274F}
+.taring b{font:800 26px var(--hd);line-height:1}.taring small{font-size:10.5px;color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.tastats{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.tastats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 8px}
+.tastats b{display:block;font:800 17px var(--hd)}.tastats small{color:var(--mute);font-size:11px;font-weight:700}
+.tawarn{margin:0;padding:8px 12px;border-radius:12px;background:rgba(232,39,79,.14);border:1px solid rgba(232,39,79,.35);color:#FFB3C1;font-weight:700;font-size:13px}
+.tabk{display:flex;align-items:center;gap:8px;margin:6px 0 0;font:800 15px var(--hd);text-transform:uppercase;letter-spacing:.5px;color:var(--text)}
+.tabk span{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--red);color:#fff;font-size:14px}.tabk small{color:var(--gold);font-size:12px;letter-spacing:.3px}
+.taex{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.taex li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.taex li>i{font-style:normal;font-weight:800;color:var(--dim);line-height:1.3}.taex li.y>i{color:#7FE0A8}.taex li.pt>i{color:var(--gold)}
+.taex li b{display:block;font-size:13.5px;color:#fff}.taex li b u{text-decoration:none;color:var(--sky,#8FC1FF);font-weight:700;font-size:12px}
+.taex .taset{display:block;font-size:12.5px;color:#C9D6EA;margin-top:1px}.taex .taset.dim{color:var(--dim)}
+.taex em{display:block;color:var(--gold);font-size:12.5px;margin-top:2px}
+.taex li>small{font:800 13px var(--hd);color:var(--mute);padding-top:1px}.taex li.y>small{color:#7FE0A8}
