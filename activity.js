@@ -43,6 +43,7 @@ function teamActHTML() {
     const chip = d => { const fut = d.dt && d.dt > tI, rest = d.pc == null && !d.lifted;
       if (fut || rest || !d.dt) return `<span class="tachip ${fut ? "up" : "rest"}"><small>${esc(d.lab)}</small><b>${fut ? "·" : "–"}</b></span>`;
       return `<button type="button" class="tachip ${d.lifted ? "lg" : actCls(d.pc)}" data-tad="${esc(p.id)}|${d.dt}"><small>${esc(d.lab)}</small><b>${d.lifted ? "●" : actPct(d.pc)}</b></button>` };
+    if (p.off) return `<div class="tarow"><div class="tahead"><span class="taav">${esc(actInit(p.name))}</span><span class="tan"><b>${esc(p.name)}</b><small>Not on the lifting app yet</small></span><span class="taago">—</span><i></i></div></div>`;
     const sub = p.at ? "Last activity " + actDay(ymd(new Date(p.at))) + (p.atTime ? " · " + actTime(p.at) : "") : "No activity yet";
     return `<div class="tarow"><button type="button" class="tahead" data-tap="${esc(p.id)}"><span class="taav">${esc(actInit(p.name))}</span><span class="tan"><b>${esc(p.name)}</b><small>${p.pos === "Pitcher" ? "P" : p.pos ? "POS" : "—"}${p.inj ? " · 🩹" : ""} · ${esc(sub)}</small></span><span class="taago">${esc(actAgo(p))}</span><i class="cv">›</i></button>
       <div class="tachips">${wk.map(chip).join("")}<span class="tawk ${p.est || p.wpct == null ? "" : actCls(p.wpct)}"><small>Week</small><b>${p.est ? "…" : cPct(p.wpct)}</b></span></div></div>` };

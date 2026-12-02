@@ -38,7 +38,12 @@ async function coachOut() { CFG.pview = false; if (CFG.me && CFG.me.preview) CFG
 async function coll(c, tok) { const rows = await sf("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, tok); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
 async function coachLoad(force) { if (!COACH || CT.busy) return; if (CT.loaded && !force && Date.now() - CT.at < 120000) return; CT.busy = true; CT.err = ""; if (view === "coach" || view === "team") render();
   try { const t = await ctok(); if (!t) { CT.busy = false; toast("Coach sign-in expired — sign in again"); render(); return }
-    const [ro, rl, su] = await Promise.all([coll("roster", t), coll("roles", t), coll("summary", t)]);
+    const [ro, rl, su, pf] = await Promise.all([coll("roster", t), coll("roles", t), coll("summary", t),
+      sf("/rest/v1/profiles?select=id,full_name,role,team", null, t).catch(() => [])]);
+    /* everyone on the team, even before they open the lifting app (accounts from the PDP share this database) */
+    const TID0 = (window.TEAM && TEAM.id) || "cu";
+    (Array.isArray(pf) ? pf : []).forEach(P => { if (!P || P.role !== "player" || (P.team || "cu") !== TID0 || ro[P.id]) return;
+      const nm = String(P.full_name || "").trim().split(/\s+/); ro[P.id] = { fn: nm[0] || "", ln: nm.slice(1).join(" "), team: TID0, off: 1 } });
     const tm = R => ((R && R.team) || "cu") === ((window.TEAM && TEAM.id) || "cu");
     Object.assign(CT, { roster: Object.fromEntries(Object.entries(ro).filter(([, v]) => tm(v))), roles: Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])), sums: Object.fromEntries(Object.entries(su).filter(([, v]) => tm(v))), loaded: true, at: Date.now() }) }
   catch (e) { CT.err = e.msg || "Couldn't load the team" } CT.busy = false; if (view === "coach" || view === "team") render() }
@@ -63,7 +68,8 @@ function cPlayers() { const T = findToday(), wkN = PH[T.p].weeks[T.w].n, now = t
     const wpct = est ? undefined : due.length ? Math.round(due.reduce((a, d) => a + d[1], 0) / due.length) : null;
     const short = est ? days.some(d => d[1] === 0 && d[2] && d[2] < tIso) : due.some(d => d[1] < 100 && d[2] && d[2] < tIso);
     let att = 0; if (short) att += 1; if (wpct != null && wpct < 50 && due.length) att += 1; if (wd < wt && ds != null && ds >= 5) att += 2; if (ds == null) att += 3; if (inj) att += 1; if (cur && wd === 0) att += 1; if (rlow) att += 2;
-    out.push({ id, name, pos: (R.pos || s.pos) === "Pitcher" ? "Pitcher" : (R.pos || s.pos) ? "Position" : "", wd, wt, days, wpct, short, est, ds, last, prs: s.prs || 0, prw: s.prw || 0, sessions: s.sessions || 0, bw: bwv, top, topN, inj, att, rlow, rlast, s, R }) });
+    const off = !!R.off && !CT.sums[id]; if (off) att = 0;
+    out.push({ id, off, name, pos: (R.pos || s.pos) === "Pitcher" ? "Pitcher" : (R.pos || s.pos) ? "Position" : "", wd, wt, days, wpct, short, est, ds, last, prs: s.prs || 0, prw: s.prw || 0, sessions: s.sessions || 0, bw: bwv, top, topN, inj, att, rlow, rlast, s, R }) });
   return out.filter(p => CPOS === "all" || p.pos === CPOS) }
 const cCell = (d, tIso) => { const [lab, pc, dt] = d; const later = dt && dt > tIso;
   if (pc == null) return `<span class="dc rest" title="${esc(lab)}: rest">–</span>`;
@@ -73,7 +79,7 @@ const cCell = (d, tIso) => { const [lab, pc, dt] = d; const later = dt && dt > t
   return `<span class="dc ${pc >= 100 ? "g" : pc >= 50 ? "m" : pc > 0 ? "l" : "z"}" title="${esc(lab)}: ${pc}%">${pc >= 100 ? "✓" : pc}</span>` };
 const cPct = v => v == null ? "—" : v + "%";
 function coachHTML() { if (!COACH) return `<div class="body pad-top">${coachGate()}</div>`;
-  const T = findToday(), wkN = PH[T.p].weeks[T.w].n, PL = cPlayers(), n = PL.length, todayISO = ymd(today0());
+  const T = findToday(), wkN = PH[T.p].weeks[T.w].n, ALLP = cPlayers(), PL = ALLP.filter(p => !p.off), OFF = ALLP.filter(p => p.off).sort((a, b) => a.name.localeCompare(b.name)), n = PL.length, todayISO = ymd(today0());
   const head = topbar("Coach's view", "Week " + wkN + " · " + PH[T.p].short + " · " + (COACH.user.email || ""));
   if (!CT.loaded) return head + `<div class="body"><div class="card cload">${CT.err ? `<b>Couldn't load the team</b><p class="fine">${esc(CT.err)}</p><button class="pill" data-creload>Try again</button>` : `<div class="spin"></div><b>Loading the team…</b>`}</div></div>`;
   const withP = PL.filter(p => p.wpct != null), lifted = PL.filter(p => p.last && ymd(p.last) === todayISO).length, look = PL.filter(p => p.att >= 2).sort((a, b) => b.att - a.att);
@@ -92,6 +98,7 @@ function coachHTML() { if (!COACH) return `<div class="body pad-top">${coachGate
   h += `<div class="sec-h"><h2>This week</h2><small>% of sets done each day · warm-ups not counted</small></div><div class="csort">${Object.entries(S).map(([k, v]) => `<button class="${CSORT === k ? "on" : ""}" data-csort="${k}">${v[0]}</button>`).join("")}</div>
    <div class="cgrid"><div class="cgh"><span class="cn">Player</span><span class="cds">${hdr}</span><span class="cwk">Week</span></div>${list.map(p => `<button class="cgr" data-cp="${esc(p.id)}"><span class="cn"><b>${esc(p.name)}</b><small>${p.pos === "Pitcher" ? "P" : p.pos ? "POS" : "—"}${p.inj ? " · 🩹" : ""} · ${p.ds == null ? "no lifts yet" : p.ds === 0 ? "lifted today" : "last lift " + p.ds + "d ago"}</small></span><span class="cds">${p.days.map(d => cCell(d, todayISO)).join("")}</span><span class="cwk ${p.est || p.wpct == null ? "" : p.wpct >= 100 ? "g" : p.wpct >= 50 ? "m" : "l"}" ${p.est ? 'title="% shows once he opens the new app"' : ""}>${p.est ? "…" : cPct(p.wpct)}</span></button>`).join("") || `<p class="fine">No players have signed in to the lifting app yet.</p>`}</div>
    <p class="fine">✓ = every set done · number = % of sets done · ● = lifted, % shows once he opens the new app · · = coming up · – = rest · EX = excused. Tap a player for past weeks and what's still open.</p>`;
+  if (OFF.length) h += `<div class="sec-h"><h2>Not on the lifting app yet</h2><small>${OFF.length}</small></div><p class="fine">On the team but haven't opened the lifting app. Same login as the pitching app.</p><div class="ltoday">${OFF.map(p => `<span class="ltp off">${esc(p.name)}</span>`).join("")}</div>`;
   h += `<div class="sec-h"><h2>Strength to bodyweight</h2><small>coach only</small></div>${rel.length ? `<div class="ctab card">${rel.slice(0, 15).map((p, i) => `<div><span>${i + 1}. ${esc(p.name)} <i>${esc(p.topN)}</i></span><em>${p.rel.toFixed(2)}× <i>${p.top}/${Math.round(p.bw)}</i></em></div>`).join("")}</div>` : `<p class="fine">Shows up once players log bodyweight and a main lift.</p>`}`;
   h += `<div class="sec-h"><h2>Recent PRs</h2><small>${prs.length}</small></div>${prs.length ? `<div class="ctab card">${prs.slice(0, 20).map(r => `<div><span>${esc(r.who)} · ${esc(r.n)} <i>${esc(r.d || "")}</i></span><em>${r.p}→${r.w}${r.check ? ` <b class="chk">check</b>` : ""}</em></div>`).join("")}</div><p class="fine">"Check" = a jump of 20%+ over their last best. Worth a look before it counts as a record.</p>` : `<p class="fine">No PRs logged yet.</p>`}`;
   h += `<div class="btn2"><button class="pill" data-creload>${CT.busy ? "Refreshing…" : "Refresh"}</button><button class="pill ghost" data-cout>Sign out</button></div>

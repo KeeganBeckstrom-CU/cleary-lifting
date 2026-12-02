@@ -71,3 +71,14 @@ function heroSVG(kind, opts) { const id = "h" + (++ART_N), H = (opts && opts.h) 
 
 /* small crest for headers */
 function miniCrest(size) { const id = "m" + (++ART_N); return `<svg class="minicrest" viewBox="-60 -60 120 120" width="${size}" height="${size}"><defs>${crestDefs(id)}</defs>${crestSVG(0, 0, 52, id).replace(/<g class="crays">[\s\S]*?<\/g>/, "")}</svg>` }
+
+/* WLN: the crest IS the school logo (full "Walled Lake Northern · Home of the Knights" circle) inside the silver rim */
+if (window.TEAM && TEAM.id === "wln") crestSVG = function (cx, cy, R, id) { const r = R * .93;
+  return `<g class="crest" transform="translate(${cx},${cy})">
+   <g class="crays"><circle r="${R * 2.1}" fill="url(#rays${id})"/></g>
+   <circle r="${R + 6}" fill="#000" opacity=".35" transform="translate(4,8)"/>
+   <circle r="${R}" fill="url(#rim${id})"/>
+   <image href="img/logo.png" x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}"/>
+   <clipPath id="cclip${id}"><circle r="${R}"/></clipPath>
+   <g clip-path="url(#cclip${id})"><rect class="cshine" x="${-R * 2.2}" y="${-R}" width="${R * .55}" height="${R * 2}" fill="#fff" opacity=".18" transform="skewX(-18)"/></g>
+  </g>` };
