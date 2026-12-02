@@ -773,3 +773,4 @@ button.br{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;g
 /* opponent logos: on the card's dark color, a soft light edge so dark logos still read (no white disc) */
 .opp.lg{display:inline-grid;place-items:center;flex:none;background:radial-gradient(circle,rgba(255,255,255,.10),rgba(255,255,255,.02) 70%);border-radius:50%;border:1px solid rgba(255,255,255,.14)}
 .opp.lg img{width:84%;height:84%;object-fit:contain;filter:drop-shadow(0 0 1px rgba(255,255,255,.6)) drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.ltp.off{background:rgba(255,255,255,.05);border-color:var(--line2);color:var(--mute)}
