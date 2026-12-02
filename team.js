@@ -46,13 +46,13 @@
   function recolor(r, g, b) { const key = r + "," + g + "," + b; if (cache[key]) return cache[key]; let [h, s, l] = rgb2hsl(r, g, b), out = [r, g, b];
     if (s >= .08) {
       if (h >= 185 && h <= 262) out = hsl2rgb(350, Math.min(s, 1) * .07, l * (l < .25 ? .82 : .97));            /* navy/blue → black & silver-grey */
-      else if (h >= 328 || h <= 12) out = hsl2rgb(349, s * .74, l * (l > .62 ? .9 : .76));                     /* red → maroon */
+      else if (h >= 328 || h <= 12) out = hsl2rgb(355, s * .78, l * (l > .62 ? .9 : .76));                     /* red → maroon */
       else if (h >= 36 && h <= 60) out = hsl2rgb(215, .07, Math.min(.93, .38 + l * .6));                        /* gold → silver */
     }
     return (cache[key] = out) }
   const hx = n => n.toString(16).padStart(2, "0");
-  /* the crest's center disc: dark instead of near-white, so the WLN mark sits on black */
-  const OVR = { f7f9fd: "#2C2D31", dce4f2: "#17181B", aebbd6: "#0B0B0D" };
+  /* the crest's center disc: silver like the WLN logo, so the maroon knight sits on it the same way */
+  const OVR = { f7f9fd: "#CDCFD3", dce4f2: "#B0B2B6", aebbd6: "#8A8D92" };
   function colors(t) {
     t = t.replace(/stop-color="#(F7F9FD|DCE4F2|AEBBD6)"/gi, (m, c) => `stop-color="${OVR[c.toLowerCase()]}" data-k="1"`);
     t = t.replace(/(?<!url\()(?<!href=["'])#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-zA-Z_-])(?!" data-k)/g, (m, c) => {
