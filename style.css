@@ -465,7 +465,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .sign{font:italic 800 17px "Barlow Condensed","Arial Narrow",sans-serif;fill:#fff;letter-spacing:2px;paint-order:stroke;stroke:#0B1020;stroke-width:3px}
 .tvb{font:800 20px "Barlow Condensed","Arial Narrow",sans-serif;fill:#FFE08A}.tvs{font:800 7px Barlow,sans-serif;fill:#C9D6EA;letter-spacing:1px}.ch{font:400 16px "Permanent Marker",cursive;fill:#E8EFE6}
 .tn{font:800 11px Barlow,sans-serif;fill:#8EA3C8}.tn.w{fill:#3B2604}
-.note{font:800 18px Barlow,sans-serif;fill:#F3C34A;animation:note 2s ease-out infinite;animation-delay:var(--d);opacity:0}@keyframes note{0%{opacity:0;transform:translate(0,0)}25%{opacity:1}100%{opacity:0;transform:translate(10px,-30px)}}
+svg .note{font:800 18px Barlow,sans-serif;fill:#F3C34A;animation:note 2s ease-out infinite;animation-delay:var(--d);opacity:0}@keyframes note{0%{opacity:0;transform:translate(0,0)}25%{opacity:1}100%{opacity:0;transform:translate(10px,-30px)}}
 .sparkle{animation:sparkle 2.2s ease-in-out infinite;animation-delay:var(--d);transform-box:fill-box;transform-origin:center}@keyframes sparkle{0%,100%{opacity:0;scale:.3}50%{opacity:1;scale:1.1}}
 .lcard{animation:cupglow 2.5s ease-in-out infinite}.tlights circle:first-child{animation:pulse 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 
