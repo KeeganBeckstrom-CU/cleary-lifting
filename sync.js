@@ -104,7 +104,7 @@ function mySum() { const T = findToday(), ws = weekState(T.p, T.w), M = CFG.me |
   const done = SESS.filter(S => sessionStats(S.p, S.w, S.d).sets).map(S => Object.assign({ dt: sessDate(S.p, S.w, S.d) }, S)).sort((a, b) => b.dt - a.dt).filter((S, i) => i < 8 || S.dt >= since).slice(0, 16);
   const sess = done.map(S => { const r = peek(S.p, S.w, S.d) || {}, st = sessionStats(S.p, S.w, S.d), ex = [], hu = [];
     (PH[S.p].prog[S.d] || []).forEach((b, bi) => b.ex.forEach((e, ei) => { const W = Wk(e, S.w); if (!W) return; const sets = []; let n = 0;
-      rows(W).forEach((R, si) => { const v = r.s && r.s[bi + "." + ei + "." + si]; if (v && v.d) { n++; sets.push((+v.w ? v.w + "×" : "") + (v.r || R.t || "✓")) } });
+      rows(W).forEach((R, si) => { const v = r.s && r.s[bi + "." + ei + "." + si]; if (v && v.d) { n++; sets.push((+v.w ? v.w + "×" : "") + (repsText(R, v.r) || R.t || "✓")) } });
       const hurt = r.x && r.x["i" + bi + "." + ei] ? 1 : 0; if (hurt) hu.push(LET[bi] + (ei + 1) + " " + e.name);
       if (sets.length) ex.push([LET[bi] + (ei + 1) + " " + e.name, varAt(S.p, S.w, S.d, bi, ei), sets.join(", "), (r.n && r.n[bi + "." + ei]) || "", hurt, Math.min(n, need(W)), need(W)]) }));
     const pc = dayPct(S.p, S.w, S.d), miss = [];
