@@ -51,7 +51,3 @@ grant execute on function public.lift_sign_in(text, text) to anon, authenticated
 grant execute on function public.lift_username_taken(text) to anon, authenticated;
 notify pgrst, 'reload schema';
 select 'lifting accounts ready' as done;
-
--- TO DELETE ONE PERSON'S LIFTING DATA (can't be undone). Put their User UID in both places, take off the dashes, run only these lines:
--- delete from public.lift_docs where coll = 'data/users/' || 'PASTE-UID-HERE'
---    or (coll in ('roster', 'summary', 'roles') and id = 'PASTE-UID-HERE');
