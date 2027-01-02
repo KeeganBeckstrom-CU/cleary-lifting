@@ -14,6 +14,8 @@ The link decides the team, so players never pick. `team.js` loads first and sets
 On the server, WLN docs are saved as `wln:<key>` in each player's folder, and roster/summary rows carry `team: "wln"`. Each app only shows its own team (rows with no team are Cleary).
 WLN images are in `wln/img` and `wln/icons`. `wln/index.html` is generated: after changing `index.html` (e.g. bumping `?v=`), run `python3 tools/make-wln.py`.
 
+**New accounts** wait for a coach's yes (coach view, "Waiting for your OK"). Until then a player can log lifts but can't see the team. The database side is in `db/`, see `db/README.md`. **Privacy page:** edit `privacy.html`, then run `python3 tools/make-wln.py` to rebuild the WLN copy.
+
 **Main menu** (`menu.js`): only Keegan sees it (his account, or open any link with `?menu` once on a phone). Switch teams, copy/share each team's link, or save a QR image to print or text.
 
 Every phase, lift, video and coach note, in the night-game design: focus-mode workouts, streaks, XP, weekly capsules, an optional player card, the season map, team pulse/feed/leaderboards and a Hall of Fame.

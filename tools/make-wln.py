@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds wln/index.html from index.html, so both teams always load the same code.
-Run after changing index.html (e.g. bumping ?v=):  python3 tools/make-wln.py"""
+"""Builds wln/index.html and wln/privacy.html from index.html and privacy.html, so both teams always load the same code.
+Run after changing either one (e.g. bumping ?v=):  python3 tools/make-wln.py"""
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 s = (root / "index.html").read_text()
@@ -20,4 +20,10 @@ s = re.sub(r'<script src="\.\./sched\.js\?v=(\d+)"></script>', r'<script src="..
 s = re.sub(r'(<script src="\.\./data\.js\?v=(\d+)"></script>)', r'\1\n<script src="../wln-program.js?v=\2"></script>', s)
 s = s.replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- Generated from ../index.html by tools/make-wln.py. Don't edit by hand. -->", 1)
 (root / "wln" / "index.html").write_text(s)
-print("wrote wln/index.html")
+# the privacy page, in WLN's words, with a note for parents
+v = (root / "privacy.html").read_text()
+v = v.replace("Cleary Baseball", "WLN Baseball").replace("CU Lifting", "WLN Lifting").replace("#050B1C", "#0B0B0D").replace("#9CC4FF", "#D5D9E0")
+v = v.replace("<!--wln-->", "\n<h2>For parents</h2>\n<p>Players on this team are in high school. You can ask a coach what is saved about your son or daughter, and ask for it to be removed, at any time.</p>")
+v = v.replace("<!DOCTYPE html>", "<!DOCTYPE html>\n<!-- Generated from ../privacy.html by tools/make-wln.py. Don't edit by hand. -->", 1)
+(root / "wln" / "privacy.html").write_text(v)
+print("wrote wln/index.html and wln/privacy.html")

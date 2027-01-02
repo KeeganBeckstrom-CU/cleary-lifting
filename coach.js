@@ -19,13 +19,24 @@ function setCoach(j) { COACH = j && j.access_token ? { access_token: j.access_to
 async function ctok() { if (!COACH) return null; if (COACH.expires_at * 1000 - Date.now() < 60000) { try { const u = COACH.user, j = await sf("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: COACH.refresh_token } }); if (!j.user) j.user = u; setCoach(j) } catch (e) { if (!e.status) throw e; setCoach(null); return null } } return COACH.access_token }
 const friendly = m => /invalid login/i.test(m) ? "That password doesn't match. Try again." : /not confirmed/i.test(m) ? "Confirm your email first (check your inbox), then sign in." : /rate limit|security purposes/i.test(m) ? "Too many tries. Wait a minute and try again." : m;
 
+/* Username sign-in: the server checks the username and password together and only then says which account it is.
+   Until db/3_accounts.sql has been run the new function doesn't exist (404), so use the old lookup. */
+const noFn = x => x && x.status === 404;
+async function emailForSignIn(id, pw) { if (id.includes("@")) return id; const u = id.replace(/^@/, "");
+  let r; try { r = await sf("/rest/v1/rpc/lift_sign_in", { method: "POST", body: { uname: u, pw } }) }
+  catch (x) { if (!noFn(x)) throw x; const em = await sf("/rest/v1/rpc/lift_email_for", { method: "POST", body: { uname: u } }); if (!em) throw { msg: "No account with that username. Check the spelling or use your email." }; return em }
+  if (r && r.wait) throw { msg: "Too many wrong tries. Wait 15 minutes, or sign in with your email." };
+  if (!r || !r.email) throw { msg: "That username and password don't match. Try again, or use your email." }; return r.email }
+async function usernameTaken(u) { try { return !!(await sf("/rest/v1/rpc/lift_username_taken", { method: "POST", body: { uname: u } })) }
+  catch (x) { if (!noFn(x)) throw x; return !!(await sf("/rest/v1/rpc/lift_email_for", { method: "POST", body: { uname: u } })) } }
+
 function coachLoginSheet() { const o = sheet("Coach sign in", `<p class="lead">Use your Cleary coach account — the same username or email and password as the current lifting app.</p>
   <form class="wform" id="cform"><label>Username or email<input name="id" autocomplete="username" autocapitalize="none" required></label><label>Password<input name="pw" type="password" autocomplete="current-password" required></label>
   <p class="cerr" id="cerr"></p><button class="pill gold wide" id="cgo">Sign in</button></form><button class="linkb sm" id="cforgot">Forgot password?</button>
-  <p class="fine">Only accounts the server marks as coaches get in. The coach view is read-only — it can't change any player's data.</p>`);
+  <p class="fine">Only accounts the server marks as coaches get in. The coach view can approve new accounts. It can't change any player's lifts.</p>`);
   const f = o.querySelector("#cform"), err = t => { o.querySelector("#cerr").textContent = t; const b = o.querySelector("#cgo"); b.disabled = false; b.textContent = "Sign in" };
   f.onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); let id = d.id.trim(); const pw = d.pw; const b = o.querySelector("#cgo"); b.disabled = true; b.textContent = "Signing in…"; o.querySelector("#cerr").textContent = "";
-    try { if (!id.includes("@")) { const em = await sf("/rest/v1/rpc/lift_email_for", { method: "POST", body: { uname: id.replace(/^@/, "") } }); if (!em) return err("No account with that username. Check the spelling or use your email."); id = em }
+    try { id = await emailForSignIn(id, pw);
       const j = await sf("/auth/v1/token?grant_type=password", { method: "POST", body: { email: id.toLowerCase(), password: pw } });
       const ok = await sf("/rest/v1/rpc/lift_is_coach", { method: "POST", body: {} }, j.access_token).catch(() => false);
       if (!ok) { try { await sf("/auth/v1/logout", { method: "POST" }, j.access_token) } catch (x) { } return err("That account isn't set up as a coach. Ask the head coach to give you the coach role.") }
@@ -38,10 +49,22 @@ async function coachOut() { CFG.pview = false; if (CFG.me && CFG.me.preview) CFG
 async function coll(c, tok) { const rows = await sf("/rest/v1/lift_docs?select=id,data&coll=eq." + encodeURIComponent(c), null, tok); const o = {}; (rows || []).forEach(r => o[r.id] = r.data || {}); return o }
 async function coachLoad(force) { if (!COACH || CT.busy) return; if (CT.loaded && !force && Date.now() - CT.at < 120000) return; CT.busy = true; CT.err = ""; if (view === "coach" || view === "team") render();
   try { const t = await ctok(); if (!t) { CT.busy = false; toast("Coach sign-in expired — sign in again"); render(); return }
-    const [ro, rl, su] = await Promise.all([coll("roster", t), coll("roles", t), coll("summary", t)]);
+    const [ro, rl, su, ac] = await Promise.all([coll("roster", t), coll("roles", t), coll("summary", t), sf("/rest/v1/rpc/list_accounts", { method: "POST", body: {} }, t).catch(() => [])]);
     const tm = R => ((R && R.team) || "cu") === ((window.TEAM && TEAM.id) || "cu");
-    Object.assign(CT, { roster: Object.fromEntries(Object.entries(ro).filter(([, v]) => tm(v))), roles: Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])), sums: Object.fromEntries(Object.entries(su).filter(([, v]) => tm(v))), loaded: true, at: Date.now() }) }
+    Object.assign(CT, { roster: Object.fromEntries(Object.entries(ro).filter(([, v]) => tm(v))), roles: Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])), sums: Object.fromEntries(Object.entries(su).filter(([, v]) => tm(v))), wait: (Array.isArray(ac) ? ac : []).filter(a => a.approved === false && !a.declined_at && tm(a)), gone: (Array.isArray(ac) ? ac : []).filter(a => a.removal_asked_at && tm(a)), loaded: true, at: Date.now() }) }
   catch (e) { CT.err = e.msg || "Couldn't load the team" } CT.busy = false; if (view === "coach" || view === "team") render() }
+
+/* ---------- new accounts wait here until a coach says yes (one yes covers the pitching app too) ---------- */
+function waitHTML() { const W = CT.wait || [], rm = CT.gone || []; let h = "";
+  if (W.length) h += `<div class="sec-h"><h2>Waiting for your OK</h2><small>${W.length}</small></div><p class="fine">They can't see the team until you approve them. Don't know someone? Tap No. A yes also lets them into the pitching app.</p>
+   <div class="cwait">${W.map(a => `<div class="card cme"><div><b>${esc(a.full_name || "No name")}</b><small>${esc(a.email || "")}${a.created_at ? " · joined " + nice(new Date(a.created_at)) : ""}</small></div><button class="pill ghost sm" data-decline="${esc(a.id)}" aria-label="Say no to ${esc(a.full_name || a.email || "")}">No</button><button class="pill gold sm" data-approve="${esc(a.id)}" aria-label="Approve ${esc(a.full_name || a.email || "")}">Approve</button></div>`).join("")}</div>`;
+  if (rm.length) h += `<div class="sec-h"><h2>Asked to be removed</h2><small>${rm.length}</small></div><p class="fine">Their lifts stay saved until the account is deleted in Supabase.</p>
+   <div class="cwait">${rm.map(a => `<div class="card cme"><div><b>${esc(a.full_name || a.email || "No name")}</b><small>Asked ${nice(new Date(a.removal_asked_at))}</small></div></div>`).join("")}</div>`;
+  return h }
+async function approve(id, b, ok) { const was = b.textContent; b.disabled = true; b.textContent = "Saving…";
+  try { await sf("/rest/v1/rpc/approve_account", { method: "POST", body: { uid: id, ok } }, await ctok()); CT.wait = CT.wait.filter(a => a.id !== id); toast(ok ? "Approved" : "Kept out. You can change this in the pitching app, under Accounts.", ok ? 0 : 4000); render() }
+  catch (x) { b.disabled = false; b.textContent = was; toast(esc(x.msg || "Couldn't save that. Try again.")) } }
+document.addEventListener("click", e => { const b = e.target.closest("[data-approve],[data-decline]"); if (b) approve(b.dataset.approve || b.dataset.decline, b, !!b.dataset.approve) });
 
 /* ---------- derive one player from their summary ---------- */
 const isoD = s => s ? pd(String(s).slice(0, 10)) : null;
@@ -84,7 +107,7 @@ function coachHTML() { if (!COACH) return `<div class="body pad-top">${coachGate
   const list = PL.slice().sort(S[CSORT][1]);
   const rel = PL.filter(p => p.bw > 60 && p.top > 0).map(p => Object.assign({ rel: p.top / p.bw }, p)).sort((a, b) => b.rel - a.rel);
   const prs = []; PL.forEach(p => (p.s.recent || []).forEach(r => prs.push({ who: p.name, n: r.n, w: r.w, p: r.p, d: r.d, iso: r.iso, check: r.p >= 45 && (r.w - r.p) / r.p > .2 }))); prs.sort((a, b) => (b.iso || "").localeCompare(a.iso || ""));
-  let h = head + `<div class="body"><button class="pvcall" data-pvon>${I.me}<span><b>See the player view</b><small>Exactly what your players see — Today, the map, capsules, their card</small></span>${I.fwd}</button>${tourCard()}<div class="cs4"><div><b>${avg}%</b><small>team avg, days so far</small></div><div><b>${full}<i>/${n}</i></b><small>100% so far</small></div><button type="button" class="ctile" data-ctoday><b>${lifted}</b><small>lifted today ›</small></button><div class="${behind.length ? "warn" : ""}"><b>${behind.length}</b><small>missed sets</small></div></div>
+  let h = head + `<div class="body"><button class="pvcall" data-pvon>${I.me}<span><b>See the player view</b><small>Exactly what your players see — Today, the map, capsules, their card</small></span>${I.fwd}</button>${tourCard()}<div class="cs4"><div><b>${avg}%</b><small>team avg, days so far</small></div><div><b>${full}<i>/${n}</i></b><small>100% so far</small></div><button type="button" class="ctile" data-ctoday><b>${lifted}</b><small>lifted today ›</small></button><div class="${behind.length ? "warn" : ""}"><b>${behind.length}</b><small>missed sets</small></div></div>${waitHTML()}
    <div class="seg">${[["all", "Everyone"], ["Pitcher", "Pitchers"], ["Position", "Position"]].map(([k, l]) => `<button class="${CPOS === k ? "on" : ""}" data-cpos="${k}">${l}</button>`).join("")}</div>`;
   const todayL = PL.filter(p => p.last && ymd(p.last) === todayISO).sort((a, b) => a.name.localeCompare(b.name));
   h += `<div class="sec-h"><h2>Lifted today</h2><small>${todayL.length}</small></div>${todayL.length ? `<div class="ltoday">${todayL.map(p => `<button class="ltp" data-cp="${esc(p.id)}">${esc(p.name)}${(() => { const d = (p.days || []).find(x => x[2] === todayISO); return d && typeof d[1] === "number" ? ` <i>${d[1] >= 100 ? "✓" : d[1] + "%"}</i>` : "" })()}</button>`).join("")}</div>` : `<p class="fine">Nobody has logged a lift today yet.</p>`}`;
@@ -95,7 +118,7 @@ function coachHTML() { if (!COACH) return `<div class="body pad-top">${coachGate
   h += `<div class="sec-h"><h2>Strength to bodyweight</h2><small>coach only</small></div>${rel.length ? `<div class="ctab card">${rel.slice(0, 15).map((p, i) => `<div><span>${i + 1}. ${esc(p.name)} <i>${esc(p.topN)}</i></span><em>${p.rel.toFixed(2)}× <i>${p.top}/${Math.round(p.bw)}</i></em></div>`).join("")}</div>` : `<p class="fine">Shows up once players log bodyweight and a main lift.</p>`}`;
   h += `<div class="sec-h"><h2>Recent PRs</h2><small>${prs.length}</small></div>${prs.length ? `<div class="ctab card">${prs.slice(0, 20).map(r => `<div><span>${esc(r.who)} · ${esc(r.n)} <i>${esc(r.d || "")}</i></span><em>${r.p}→${r.w}${r.check ? ` <b class="chk">check</b>` : ""}</em></div>`).join("")}</div><p class="fine">"Check" = a jump of 20%+ over their last best. Worth a look before it counts as a record.</p>` : `<p class="fine">No PRs logged yet.</p>`}`;
   h += `<div class="btn2"><button class="pill" data-creload>${CT.busy ? "Refreshing…" : "Refresh"}</button><button class="pill ghost" data-cout>Sign out</button></div>
-   <p class="fine">Live numbers from players using the current lifting app. Read-only — nothing here changes a player's data.</p></div>`;
+   <p class="fine">Live numbers from players using the current lifting app. Nothing here changes a player's lifts.</p></div>`;
   return h }
 /* tap "lifted today": who lifted and what they did today */
 function cTodaySheet() { const tI = ymd(today0()), PL = cPlayers().filter(p => p.last && ymd(p.last) === tI).sort((a, b) => a.name.localeCompare(b.name));

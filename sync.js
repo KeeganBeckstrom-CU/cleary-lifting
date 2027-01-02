@@ -58,6 +58,10 @@ const _saveNow = saveNow;
 function saveLocal() { _saveNow() }
 saveNow = function () { _saveNow(); if (SY.ready) queuePush() };
 
+/* ---------- new accounts wait for a coach's yes: own lifts work, the team stays closed. The database enforces it; this is what the player sees.
+   SY.wait stays false until the database has is_approved (404 before then). ---------- */
+async function checkOK() { try { SY.wait = (await af("/rest/v1/rpc/is_approved", { method: "POST", body: {} }, await atok())) === false } catch (e) { if (e && e.status === 404) SY.wait = false } return !SY.wait }
+
 /* ---------- boot: pull my data, merge with this phone, push the difference ---------- */
 async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; render();
   try { const uid = ACCT.user.id; let own = ""; try { own = localStorage.getItem(UK) || "" } catch (e) { }
@@ -65,6 +69,7 @@ async function syncStart() { if (!ACCT || SY.busy) return; SY.busy = true; rende
     if (!own || own === uid) migrateLocal();
     if (!(await atok())) throw { msg: "Signed out" };
     try { SY.coach = !!(await af("/rest/v1/rpc/lift_is_coach", { method: "POST", body: {} }, await atok())) } catch (e) { }
+    await checkOK();
     const docs = myDocs(await getColl(myColl())); const srv = {};
     Object.keys(docs).forEach(k => { if (k !== "cfg") srv[k] = docs[k] });
     const before = JSON.parse(JSON.stringify(LOG)); LOG = Object.assign({}, srv); mergeLogs(before);
@@ -85,7 +90,7 @@ async function pushNow() { if (!ACCT || !SY.ready) return; const c = myColl();
     if (CFG.me && SY.sent.cfg !== cj) { CFG._at = new Date().toISOString(); saveLocal(); await putDoc(c, DPFX + "cfg", DPFX ? { n: CFG } : { cfg: toOld(), n: CFG }); SY.sent.cfg = cj }
     if (CFG.me && amCoach()) { const rj = JSON.stringify({ coach: 1, fn: CFG.me.fn || "", ln: CFG.me.ln || "", team: TID }); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, JSON.parse(rj)); SY.lastRos = rj } }
     else if (CFG.me) { const s = mySum(), sj = JSON.stringify(Object.assign({}, s, { at: 0 })); if (sj !== SY.lastSum) { s.at = new Date().toISOString(); await putDoc("summary", ACCT.user.id, s); SY.lastSum = sj }
-      const r = myRoster(), rj = JSON.stringify(r); if (rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, r); SY.lastRos = rj } } }
+      const r = myRoster(), rj = JSON.stringify(r); if (!SY.wait && rj !== SY.lastRos) { await putDoc("roster", ACCT.user.id, r); SY.lastRos = rj } } }
   catch (e) { if (e && e.code === "offline") setTimeout(pushNow, 8000) } }
 addEventListener("online", () => queuePush(true));
 addEventListener("visibilitychange", () => { if (document.hidden) pushNow(); else if (SY.ready) { queuePush(); if (Date.now() - SY.rosterAt > 120000) rosterLoad() } });
@@ -127,7 +132,7 @@ function myRoster() { const M = CFG.me || {}, r = myRow(); const out = { team: T
   if (CFG.share.boards) out.b = { comp: Math.round(r.comp * 1000) / 1000, streak: r.streak, vol: Math.round(r.vol), wkDone: r.wkDone, wk: PH[findToday().p].weeks[findToday().w].n, today: r.todayDone ? ymd(today0()) : "", gain: r.gain || 0 };
   if (CFG.share.feed) out.f = prEvents().slice(-4).map(e => ({ t: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
   return out }
-async function rosterLoad() { if (!ACCT) return; try { const [ro, rl] = await Promise.all([getColl("roster"), getColl("roles")]); SY.roster = teamOnly(ro); SY.roles = Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])); SY.rosterAt = Date.now(); MEMO = {}; if (view === "team") render() } catch (e) { } }
+async function rosterLoad() { if (!ACCT) return; try { if (SY.wait) { SY.rosterAt = Date.now(); if (!(await checkOK())) return; toast("You're in! Your coach approved you."); queuePush(true); render() } const [ro, rl] = await Promise.all([getColl("roster"), getColl("roles")]); SY.roster = teamOnly(ro); SY.roles = Object.fromEntries(Object.entries(rl).map(([k, v]) => [k, v.role])); SY.rosterAt = Date.now(); MEMO = {}; if (view === "team") render() } catch (e) { } }
 
 /* real teammates instead of the sample team, once signed in */
 const _sampleTeam = sampleTeam, _feedItems = feedItems;
@@ -142,8 +147,11 @@ feedItems = function () { if (!signedIn()) return _feedItems();
     Object.entries(SY.roster).forEach(([id, R]) => { if (id === me || SY.roles[id] === "coach" || notPlayer(R)) return; (R.f || []).forEach((e, i) => out.push({ id: "r" + id + i, who: ((R.fn || "") + " " + (R.ln || "").slice(0, 1) + ".").trim(), kind: "pr", txt: e.t, big: e.big, up: e.up, at: +e.at })) });
     if (CFG.share.feed && !amCoach()) prEvents().slice(-4).forEach(e => out.push({ id: "me-" + e.o + "-" + e.bi + e.ei, who: myName(), me: 1, kind: "pr", txt: "PR on " + e.name, big: e.w + " lb", up: "+" + (e.w - e.prev), at: e.dt.getTime() + 12 * 3600e3 }));
     return out.sort((a, b) => b.at - a.at).slice(0, 30) }) };
-const _teamHTML = teamHTML;
-teamHTML = function () { const h = _teamHTML(); return signedIn() ? h.replace(/<p class="fine sample">[^<]*<\/p>/, `<p class="fine">${SY.rosterAt ? "Teammates show up here once they open the new app. Turn yourself off in Me → Privacy." : "Loading teammates…"}</p>`) : h };
+const _teamHTML = teamHTML, _todayHTML = todayHTML;
+const waiting = () => signedIn() && !!SY.wait && !isCoach();
+todayHTML = function () { return (waiting() ? `<div class="waitbar" role="status"><b>Waiting for your coach to approve you.</b> Your lifts save like normal. The team opens up after that.</div>` : "") + _todayHTML() };
+teamHTML = function () { if (waiting()) return topbar("Team", "Waiting for your coach") + `<div class="body"><div class="card cgate"><div class="cgi">${I.lock}</div><b>Waiting for your coach</b><p class="fine">A coach has to approve new accounts before you can see the team, and before they can see you. Tell your coach you signed up. Your own lifts save like normal.</p><button class="pill gold wide" data-okcheck>Check again</button></div></div>`;
+   const h = _teamHTML(); return signedIn() ? h.replace(/<p class="fine sample">[^<]*<\/p>/, `<p class="fine">${SY.rosterAt ? "Teammates show up here once they open the new app. Turn yourself off in Me → Privacy." : "Loading teammates…"}</p>`) : h };
 
 /* ---------- screens: sign in / create account / reset ---------- */
 const _welcomeHTML = welcomeHTML;
@@ -160,6 +168,7 @@ welcomeHTML = function () {
     <div class="seg" data-seg="pos"><button type="button" class="on" data-v="Position">Position player</button><button type="button" data-v="Pitcher">Pitcher</button></div><input type="hidden" name="pos" value="Position">
     <label>Username<input name="u" required autocapitalize="none" autocomplete="username" maxlength="20" pattern="[A-Za-z0-9._]{3,20}" placeholder="e.g. kbeck12"></label>
     <label>Email<input name="em" type="email" required autocomplete="email" autocapitalize="none"></label><label>Password<input name="pw" type="password" minlength="8" required autocomplete="new-password" placeholder="At least 8 characters"></label>
+    <p class="fine">A coach approves new accounts before you can see the team. Coaches can see your workouts, notes, body weight and readiness score. <a class="plink" href="privacy.html" target="_blank" rel="noopener">Who sees what, and how to be removed</a></p>
     ${err}<button class="skew big">${SY.busy ? "Creating…" : "Create account"}</button></form><button class="linkb ctr" data-amode="in">Already have an account? Sign in</button>`);
   if (SY.mode === "forgot") return authShell(`<form class="wform" data-aform="forgot"><label>Email<input name="em" type="email" required autocomplete="email" autocapitalize="none"></label>${err}<button class="skew big">Send reset link</button></form><button class="linkb ctr" data-amode="in">Back to sign in</button>`);
   if (SY.mode === "check") return authShell(`<p class="wp">${esc(SY.msg || "We sent you a confirmation email. Tap the link in it, then sign in here.")}</p><button class="skew big" data-amode="in">Go to sign in</button>`);
@@ -178,13 +187,13 @@ document.addEventListener("submit", async e => { const f = e.target.closest("[da
   const d = Object.fromEntries(new FormData(f)), kind = f.dataset.aform, fail = m => { SY.busy = false; SY.err = authMsg(m || "Something went wrong. Try again."); render() };
   try {
     if (kind === "in") { let id = (d.id || "").trim(); SY.busy = true; SY.err = ""; render();
-      if (!id.includes("@")) { const em = await af("/rest/v1/rpc/lift_email_for", { method: "POST", body: { uname: id.replace(/^@/, "") } }); if (!em) return fail("No account with that username. Check the spelling or sign in with your email."); id = em }
+      id = await emailForSignIn(id, d.pw);
       setAcct(await af("/auth/v1/token?grant_type=password", { method: "POST", body: { email: id.toLowerCase(), password: d.pw } })); SY.busy = false; syncStart() }
     else if (kind === "up") { const u = (d.u || "").replace(/^@/, "").trim(); if (!/^[A-Za-z0-9._]{3,20}$/.test(u)) return fail("Pick a username: 3 to 20 letters, numbers, dots or underscores.");
       SY.busy = true; SY.err = ""; render();
-      if (await af("/rest/v1/rpc/lift_email_for", { method: "POST", body: { uname: u } })) return fail("That username is taken. Try another one.");
+      if (await usernameTaken(u)) return fail("That username is taken. Try another one.");
       const em = d.em.trim().toLowerCase(), me = { fn: d.fn.trim(), ln: d.ln.trim(), num: (d.num || "").trim(), cls: d.cls, pos: d.pos, u, at: ymd(today0()) };
-      const j = await af("/auth/v1/signup?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", body: { email: em, password: d.pw, data: { full_name: me.fn + " " + me.ln, username: u } } });
+      const j = await af("/auth/v1/signup?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", body: { email: em, password: d.pw, data: { full_name: me.fn + " " + me.ln, username: u, team: TID } } });
       try { localStorage.setItem(PENDK, JSON.stringify({ em, me })) } catch (x) { } SY.busy = false;
       if (j && j.access_token) { setAcct(j); CFG.me = me; syncStart() } else { SY.mode = "check"; SY.msg = "Check " + em + " for a confirmation link, then come back and sign in."; render() } }
     else if (kind === "forgot") { SY.busy = true; render(); await af("/auth/v1/recover?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", body: { email: d.em.trim().toLowerCase() } }); SY.busy = false; SY.err = ""; SY.msg = "If that email has an account, a reset link is on its way."; render() }
@@ -196,7 +205,16 @@ async function signOut() { try { await pushNow() } catch (e) { } try { await af(
 /* account card on Me */
 const _meHTML = meHTML;
 meHTML = function () { const h = _meHTML(); if (!signedIn()) return h; const card = `<div class="card cme"><div><b>Signed in</b><small>${esc(ACCT.user.email || "")} · saved to your Cleary account</small></div><button class="pill ghost sm" data-aout>Sign out</button></div>`;
-  return h.replace('<div class="body">', '<div class="body">' + card) };
+  const prv = `<div class="sec-h"><h2>Privacy</h2></div><div class="card setc"><a class="setsw" href="privacy.html" target="_blank" rel="noopener"><span><b>Who sees what</b><small>What is saved, who can see it, and how to be removed</small></span>${I.fwd}</a>
+   ${amCoach() ? "" : `<button class="setsw" data-delask><span><b>${CFG.del ? "You asked to be removed" : "Ask to remove my account"}</b><small>${CFG.del ? "Asked " + nice(pd(CFG.del)) + ". Tap to change your mind." : "Sends a request to your coaches"}</small></span>${I.fwd}</button>`}</div>`;
+  return h.replace('<div class="body">', '<div class="body">' + card).replace('<div class="sec-h"><h2>Bodyweight</h2>', prv + '<div class="sec-h"><h2>Bodyweight</h2>') };
+function delSheet() { const on = !!CFG.del, o = sheet(on ? "Keep my account" : "Remove my account", on ? `<p class="lead">You asked to be removed on ${nice(pd(CFG.del))}. Want to keep your account?</p><button class="pill gold wide" id="delgo">Keep my account</button>`
+    : `<p class="lead">This asks your coaches to delete your account and everything in it: workouts, notes, weigh-ins, food and check-ins. It can't be undone once they do it.</p><p class="fine">You sign in to the pitching app with the same account, so that goes too.</p><button class="pill wide" id="delgo">Send the request</button>`);
+  o.querySelector("#delgo").onclick = async e => { e.target.disabled = true; try { await af("/rest/v1/rpc/ask_removal", { method: "POST", body: { yes: !on } }, await atok()) } catch (x) { e.target.disabled = false; toast("That didn't send. Try again, or tell your coach in person.", 4000); return }
+    CFG.del = on ? "" : ymd(today0()); saveNow(); closeOv(o); render(); toast(on ? "Request taken back" : "Request sent to your coaches") } }
+document.addEventListener("click", async e => { const b = e.target.closest("[data-okcheck],[data-delask]"); if (!b) return;
+  if ("delask" in b.dataset) return delSheet();
+  b.disabled = true; b.textContent = "Checking…"; await rosterLoad(); if (SY.wait) { render(); toast("Not yet. Ask your coach to approve you.") } });
 
 /* links from emails: password reset / confirm */
 (async function () { const h = new URLSearchParams(location.hash.slice(1)); const at = h.get("access_token"); if (!at) return; history.replaceState(null, "", location.pathname + location.search);
